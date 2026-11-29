@@ -3353,6 +3353,9 @@ def _reconcile_fold_state(store: MemoryStore,
     except (TypeError, ValueError):
         prior = 0
     st["folded_scenes"] = max(0, min(prior, len(scenes)))
+    if "memory_ranges" in st:                    # turns no fold covers any more are read for memories again (D-087)
+        from . import charmemory
+        st["memory_ranges"] = charmemory.clip_ranges(st["memory_ranges"], st["folded_turns"])
     store.write_state(st)
 
 

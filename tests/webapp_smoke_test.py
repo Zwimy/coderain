@@ -2743,6 +2743,46 @@ with sync_playwright() as p:
         failures.append(f"the memories switch: on by default {on}, saved off {off_saved}")
     print("55) a character's memories show and save on their card in a story, not in a world; the settings switch saves")
 
+    # 56) Catching up memories (D-088): the Memory window's button says what is unread, reads it, and says when done.
+    k_slug = c.post("/api/saves", json={"title": "Catch check", "mode": "simple",
+                                        "premise": "A harbour.\n\n## Opening\nHollis Wren waves."}).json()["slug"]
+    c.put(f"/api/saves/{k_slug}/world/pieces/characters.md", json={
+        "entry": {"title": "Hollis Wren", "slug": "hollis-wren", "body": "The tavern keeper."}})
+    keng = server._engine(k_slug)
+    for k in range(12):
+        keng.store.append_turn("player" if k % 2 == 0 else "narrator", f"Hollis Wren pours drink {k}.")
+    kstate = keng.store.state()
+    kstate["folded_turns"] = 12
+    keng.store.write_state(kstate)
+
+    class Rememberer:
+        model, gen = "stub", {}
+
+        def complete(self, messages, **k):
+            return json.dumps({"memories": [{"who": "hollis-wren", "what": "Hollis Wren poured you drinks.", "weight": 3}]})
+
+    keng.llm = keng.summarizer.llm = Rememberer()
+    page.evaluate(f"location.hash = '#play/{k_slug}'")
+    page.wait_for_selector("#mem-btn", timeout=8000)
+    page.click("#mem-btn")
+    page.wait_for_selector("#mem-catch", timeout=6000)
+    page.click("#mem-catch")
+    page.wait_for_selector("#catch-go", timeout=6000)
+    offer = page.inner_text("#catch-todo")
+    page.click("#catch-go")
+    try:
+        page.wait_for_function("document.querySelector('#catch-status') && document.querySelector('#catch-status')"
+                               ".textContent.startsWith('Done.')", timeout=15000)
+        after = (page.inner_text("#catch-status"), page.inner_text("#catch-todo"), page.inner_text("#catch-events"))
+    except Exception:  # noqa: BLE001
+        after = (page.inner_text("#catch-status"), "", "")
+    if ("12 turns" not in offer or "2 model calls" not in offer or after[0] != "Done. 2 parts read."
+            or "Every summarised turn" not in after[1] or "Hollis Wren will remember 1 new thing" not in after[2]
+            or page.query_selector("#catch-go") is not None):
+        failures.append(f"catching up memories: offered {offer!r}, then {after!r}")
+    page.click("#catch-close")
+    print("56) the Memory window offers to read unread turns for memories, reads them and says so")
+
     browser.close()
 
 srv.should_exit = True

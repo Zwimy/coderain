@@ -42,12 +42,13 @@ measured on another (D-081).
 
 **Characters forget what happened to them, or how someone treated them**
 - Folds keep status, goals and ties, but a tie's note never changes (D-059) and events fade into the synopsis. Per-character memories, checked
-  by code, shown to the writer beside the cards in play; not measured on a model yet (D-087).
+  by code, shown to the writer beside the cards in play; not measured on a model yet (D-087). Earlier turns are read on request (D-088).
 
 **One person ends up as two entries**
 - A fold writing a second slug for someone on file: one name is one entry (D-029). Duplicates already made: merged on request, with
   an undo (D-030, D-038, D-065). Another entry's name is never an alias (D-039).
 - A title in front of a name ("Master Renn", "Renn") no longer makes a second character, when only one name carries it (D-083).
+- Doubled characters are noted once in the reply's memory notes, for the owner to merge or leave (D-088).
 
 ---
 
@@ -4016,3 +4017,28 @@ collects only from new folds until the background sweep reads older ones.
 **What would change it.** A measurement showing mostly wrong memories from the fold: ask about one character at a time, or ship the switch off.
 
 Tests: `character_memories_test.py`, browser case 55.
+
+
+## D-088: A catch-up for memories on earlier turns, and a notice for doubled characters (2026-11-29, plan phase 5)
+
+**What the plan asked.** "A sweep that re-reads old turns for claims the per-turn pass missed" and "a periodic dedupe audit" (plan section 3,
+step 8). The canon reader already reads earlier turns when it starts (`canon.backfill`). Missing were memories (D-087) for turns summarised before
+they were collected, or while the switch was off, and anything that told the owner a character had been doubled without their looking.
+
+**Catch-up.** A summary that asked for memories notes its turns (`memory_ranges` in the fold state; a branch or undo past a summary clips it).
+"Memories..." in the Memory window says how many summarised turns are unread and about how many model calls they need. Reading asks only for
+memories, in parts of at most 10 turns and 24,000 characters; a part naming no one on file is noted without a call; answers pass the same checks
+as a fold's (D-087) and are tagged with the part's turns. It runs in the background beside play (read and write under the turn lock, the model
+asked without it, as background folds do, D-077), carries on if the dialog is closed, one story at a time, with a Stop that takes effect between
+parts. A reply the app cannot read, or a model it cannot reach, stops it and says which; what was read is kept.
+
+**Not automatic.** Each part is a model call. On a local model an automatic sweep would compete with the next turn for the GPU, and on a hosted one
+it would cost money nobody chose to spend.
+
+**Doubled characters.** After each summary, code (no model) looks for characters with the same name, or one name made of the other's words (what
+the Duplicates dialog lists), and adds one note per new group to the reply's memory notes. Places and things are left out: they share words
+honestly. Nothing is merged without the owner (D-030).
+
+**Not measured on a model yet** (D-087 applies to the catch-up's answers too).
+
+Tests: `memory_catchup_test.py`, browser case 56.

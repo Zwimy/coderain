@@ -87,6 +87,20 @@ _GOAL_KEY = '  "chapter_goal_met": false\n'
 assert _GOAL_KEY in SCENE_INSTRUCTION
 SCENE_INSTRUCTION_MEMORIES = SCENE_INSTRUCTION.replace(_GOAL_KEY, _MEMORY_FIELD + _GOAL_KEY) + _MEMORY_RULE
 
+# The catch-up (D-088): the same memories, asked of turns folded before they were collected.
+CATCH_UP_INSTRUCTION = """\
+You are the story's memory keeper. Read the TURNS below, from earlier in the story, and list what the characters will carry
+with them afterwards.
+
+Return ONLY a JSON object, no prose, with this shape:
+{
+""" + _MEMORY_FIELD.rstrip().rstrip(",") + """
+}
+""" + _MEMORY_RULE
+# What one catch-up request reads at most: a few folds' worth, so one answer is not asked to cover a long stretch.
+CATCH_UP_TURNS = 10
+CATCH_UP_CHARS = 24000
+
 ARC_INSTRUCTION = """\
 Update the long-term ARC synopsis by folding in the older SCENE summaries below.
 Keep it terse (<= 200 words total), chronological, and reference entities and
@@ -207,6 +221,9 @@ class Summarizer:
 
     # --- LLM call: thinking ON, JSON out, one retry ---
     def _emit_json(self, instruction: str, payload: str, llm=None) -> dict | None:
+        return self._emit_json_why(instruction, payload, llm)[0]
+
+    def _emit_json_why(self, instruction: str, payload: str, llm=None) -> tuple[dict | None, str]:
         """The fold's one model call.
 
         emit_json_ex, not emit_json: the reason a fold's JSON failed is the most
@@ -224,7 +241,7 @@ class Summarizer:
                                     payload)
         if obj is None and err:
             self.store.log_degraded("fold", f"fold JSON failed: {err}"[:400])
-        return obj
+        return obj, err or ""
 
     def _hold_resolved(self, slug: str, attrs: dict) -> bool:
         """Keep a resolved thread resolved. Returns whether it had to intervene.
@@ -541,6 +558,85 @@ class Summarizer:
         return [f"memory: {titles.get(slug, slug)} will remember {n} new thing{'s' if n != 1 else ''}"
                 for slug, n in added.items()]
 
+    def _mark_read_for_memories(self, first: int, last: int) -> None:
+        state = self.store.state()
+        state["memory_ranges"] = charmemory.add_range(state.get("memory_ranges"), first, last)
+        self.store.write_state(state)
+
+    def _duplicate_notice(self) -> list[str]:
+        """Once per group: characters that may be one person under two entries, for the owner to merge or leave (D-088).
+        Pure code, and nothing is merged here. Only characters are reported: places often share words honestly."""
+        from .dedupe import _player_names, plan_for_store, similar_names      # dedupe imports this module
+        try:
+            characters = {"characters.md": self.store.entries("characters.md")}
+            groups = [tuple(sorted((g.keep, *g.drop))) for g in plan_for_store(self.store) if g.rel == "characters.md"]
+            groups += [tuple(sorted(e.slug for e in es))
+                       for _rel, es in similar_names(characters, skip_names=_player_names(self.store))]
+            state = self.store.state()
+            seen = state.get("duplicates_noted")
+            noted = {tuple(g) for g in (seen if isinstance(seen, list) else []) if isinstance(g, list)}
+            new = [g for g in dict.fromkeys(groups) if g not in noted]
+            if not new:
+                return []
+            state["duplicates_noted"] = [list(g) for g in sorted(noted | set(new))][-200:]
+            self.store.write_state(state)
+            titles = {e.slug: e.title for e in characters["characters.md"]}
+            return [f"memory: {' and '.join(titles.get(x, x) for x in g)} may be one and the same: see Memory, then "
+                    "Duplicates" for g in new[:3]]
+        except Exception as e:  # noqa: BLE001 - a notice must never cost a fold
+            self.store.log_degraded("fold", f"duplicate check failed: {type(e).__name__}: {e}"[:300])
+            return []
+
+    # --- reading earlier turns for memories (D-088) ---------------------------
+    def memory_gaps(self) -> list[tuple[int, int]]:
+        """Folded turns not yet read for memories, as (first, last) parts one request can read."""
+        turns = self.store.turns()
+        state = self.store.state()
+        try:
+            folded = min(int(state.get("folded_turns", 0) or 0), len(turns))
+        except (TypeError, ValueError):
+            return []
+        parts: list[tuple[int, int]] = []
+        for first, last in charmemory.unread(state.get("memory_ranges"), folded):
+            start, size = first, 0
+            for i in range(first, last + 1):
+                chars = len(str(turns[i - 1].get("text", "")))
+                if i > start and (i - start >= CATCH_UP_TURNS or size + chars > CATCH_UP_CHARS):
+                    parts.append((start, i - 1))
+                    start, size = i, 0
+                size += chars
+            parts.append((start, last))
+        return parts
+
+    def catch_up_step(self) -> dict | None:
+        """The next unread part as a request, or None when all is read. A part that names no character on file is marked
+        read without a model call. Reads and writes the story: hold the turn lock."""
+        for first, last in self.memory_gaps():
+            turns = self.store.turns()[first - 1:last]
+            here = charmemory.present(self.store.entries("characters.md"), "\n".join(str(t.get("text", "")) for t in turns))
+            if not here:
+                self._mark_read_for_memories(first, last)
+                continue
+            names = "\n".join(f"- {e.slug}: {e.title}" + (f" (also: {', '.join(e.aliases)})" if e.aliases else "")
+                              for e in here)
+            return {"first": first, "last": last, "chunk": turns,
+                    "payload": f"CHARACTERS ON FILE (use these slugs):\n{names}\n\nTURNS:\n{_turns_text(turns)}"}
+        return None
+
+    def ask_memories(self, step: dict, llm=None) -> tuple[dict | None, str]:
+        """The part's model call: (the answer, or None and why). It writes nothing but a health line when it fails."""
+        return self._emit_json_why(CATCH_UP_INSTRUCTION, step["payload"], llm)
+
+    def apply_catch_up(self, step: dict, obj: dict) -> list[str] | None:
+        """Keep the answer's memories if the turns it read are still the story's. None: outdated, nothing written. Hold the
+        turn lock."""
+        turns = self.store.turns()[step["first"] - 1:step["last"]]
+        if _turn_keys(turns) != _turn_keys(step["chunk"]):
+            return None
+        events = self._apply_memories(obj, turns, step["first"])
+        self._mark_read_for_memories(step["first"], step["last"])
+        return events
+
     def _apply_time(self, obj: dict) -> list[str]:
         t = obj.get("time")
         if not isinstance(t, dict):
@@ -687,6 +783,8 @@ class Summarizer:
             events += self._apply_promotions(obj)
             if self.remember:                # after the promotions, so someone first met in these turns can remember them
                 events += self._apply_memories(obj, turns, start_turn)
+                self._mark_read_for_memories(start_turn, start_turn + len(turns) - 1)
+            events += self._duplicate_notice()
             events += self._apply_time(obj)  # update clock before stamping the scene
         if not summary:
             # A stubbed scene is memory permanently lost for those turns: the

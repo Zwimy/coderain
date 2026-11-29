@@ -394,6 +394,51 @@ def forget_after(store, turn_n: int) -> int:
     return gone
 
 
+# --- which turns have been read for memories ------------------------------------------------------------------------------
+# Kept in the fold state, as [[first, last], ...] of 1-based turns. A fold that asked for memories reads its turns; the
+# catch-up reads the rest of what is folded (stories from before this, or folds made while the switch was off).
+
+def ranges(value) -> list[list[int]]:
+    """A stored list, cleaned: whole numbers, in order, overlaps and neighbours joined. Anything else is dropped."""
+    good = sorted([a, b] for a, b in (r for r in (value if isinstance(value, list) else [])
+                                     if isinstance(r, list) and len(r) == 2)
+                  if type(a) is int and type(b) is int and 1 <= a <= b)
+    out: list[list[int]] = []
+    for a, b in good:
+        if out and a <= out[-1][1] + 1:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def add_range(value, first: int, last: int) -> list[list[int]]:
+    return ranges(ranges(value) + [[first, last]])
+
+
+def clip_ranges(value, last: int) -> list[list[int]]:
+    return [[a, min(b, last)] for a, b in ranges(value) if a <= last]
+
+
+def unread(value, last: int) -> list[tuple[int, int]]:
+    """The turns from 1 to `last` that no range covers, as (first, last) gaps."""
+    out, at = [], 1
+    for a, b in clip_ranges(value, last):
+        if a > at:
+            out.append((at, a - 1))
+        at = b + 1
+    if at <= last:
+        out.append((at, last))
+    return out
+
+
+def present(characters: list[Entry], text: str) -> list[Entry]:
+    """The characters `text` names."""
+    distinct = _distinct_words(characters)
+    said = text.lower()
+    return [e for e in characters if named_in(e, said, distinct)]
+
+
 # --- what the writer sees ------------------------------------------------------------------------------------------------
 
 def select(memories: list[Memory], shown: int = SHOWN, chars: int = SHOWN_CHARS) -> list[Memory]:

@@ -2,6 +2,7 @@
    "fact", was permanent, because the engine re-reads these files every turn. */
 import {$, api, esc, guard, toast} from "./util.js";
 import {closeModal, openModal} from "./modal.js";
+import {catchUpModal} from "./catchup.js";
 import {duplicatesModal} from "./duplicates.js";
 import {loreWebModal} from "./loreweb.js";
 import {foldReview} from "./folds.js";
@@ -33,6 +34,7 @@ export function wireMemory({slug, resync}) {
       <div class="modal-actions">
         <button id="mem-dups" title="find the same person written under two names, and merge them">Duplicates…</button>
         <button id="mem-web" title="see how entries point at each other, and add or remove connections">Lore web…</button>
+        <button id="mem-catch" title="read earlier turns for what characters will remember">Memories…</button>
         <button id="mem-folds" title="review the scene summaries the folds wrote"
           >Recent folds…</button>
         <button id="mem-override" class="hidden"></button>
@@ -42,6 +44,7 @@ export function wireMemory({slug, resync}) {
       </div>`);
     $("#mem-dups").addEventListener("click", () => duplicatesModal(slug));
     $("#mem-web").addEventListener("click", () => loreWebModal(`/api/saves/${slug}`));
+    $("#mem-catch").addEventListener("click", () => catchUpModal(slug));
     $("#mem-folds").addEventListener("click",
       () => foldReview(slug, {onDemand: true}));
 
