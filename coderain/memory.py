@@ -892,7 +892,17 @@ class MemoryStore:
 
     def read(self, rel: str) -> str:
         p = self.resolve_read_path(rel)
-        return p.read_text(encoding="utf-8") if p.exists() else ""
+        if not p.exists():
+            return ""
+        # On Windows a read that lands just as write() swaps the file in is refused with a sharing violation (WinError 5 or
+        # 32): a page loading during an autosave got an error instead of the world. Retry briefly, as write() does.
+        for attempt in range(10):
+            try:
+                return p.read_text(encoding="utf-8")
+            except PermissionError:
+                if attempt == 9:
+                    raise
+                time.sleep(0.02)
 
     def write(self, rel: str, text: str) -> None:
         """Atomic write (temp then os.replace) to the file's effective layer.
