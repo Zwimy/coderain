@@ -3948,3 +3948,18 @@ world's character, because the library keeps the six.
 **What would change this.** A library that should keep other stats: then the profile stores them and the field appears there too.
 
 Tests: `character_editor_test.py`, `pieceform_test.py` 6-7, browser cases 48 (moved to the one editor) and 53.
+
+
+## D-085: The play screen is modules, not one closure (2026-11-29, D-056 item 19, which this finishes)
+
+`webapp/js/play.js` held the whole screen in one function of about 920 lines. It is now the view and its wiring (260 lines); the transcript
+(`playturns.js`), the alternative versions (`playswipes.js`), generating a turn (`playrun.js`), the sheet and events (`playstatus.js`), play aids, memory,
+the author's note and the companion chat are their own modules. What the closure shared is explicit: `gen` (`playstate.js`) is whether a turn is
+generating, for which story and who to tell when it ends, app-wide as before; `ctx` is one view's elements, swipe state, aborter and the other
+modules' functions, looked up when called. The code was moved, not rewritten: a script moved the original lines and changed only how they reach the
+shared state, and a check for undefined names (shown to catch a removed import and a removed destructured name) found none.
+
+**What would change this.** A module that needs most of `ctx` is two modules glued; split what it shares instead of widening `ctx`.
+
+Tests: the browser suite (cases 1-53), `webapp_test.py` (imports resolve, none unused), and a browser run with no model of the paths the suite does not
+save through: play aids, the author's note, a failed send, Draft, Undo and the companion chat.

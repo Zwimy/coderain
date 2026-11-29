@@ -1419,7 +1419,7 @@ with sync_playwright() as p:
 
     # 34) The Talk drawer lives on <body>, outside everything a11y.js watched: its select, its input and its close button had
     #     no name, and a field added to it later would never get one.
-    page.evaluate("""async (s) => { const m = await import('/js/play.js'); m.talkDrawer(s, ['Mira', 'Odo']); }""", slug)
+    page.evaluate("""async (s) => { const m = await import('/js/talk.js'); m.talkDrawer(s, ['Mira', 'Odo']); }""", slug)
     page.wait_for_selector("#talk-drawer", timeout=4000)
     page.evaluate("""() => { const i = document.createElement('input'); i.id = 'talk-later'; i.placeholder = 'A later field';
                              document.querySelector('#talk-drawer').appendChild(i); }""")
@@ -2182,7 +2182,7 @@ with sync_playwright() as p:
         page.set_viewport_size({"width": width, "height": 812})
         page.click("#tab-story")
     # the Talk drawer is a side panel on a tablet and the whole width on a phone
-    page.evaluate("""async (s) => { const m = await import('/js/play.js'); m.talkDrawer(s, ['Mira']); }""", rpg_slug)
+    page.evaluate("""async (s) => { const m = await import('/js/talk.js'); m.talkDrawer(s, ['Mira']); }""", rpg_slug)
     page.wait_for_selector("#talk-drawer", timeout=4000)
     drawer_widths = {}
     for width in (800, 375):
