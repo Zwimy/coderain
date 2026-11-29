@@ -2819,6 +2819,35 @@ with sync_playwright() as p:
     page.click("#rc-close")
     print("57) changing a fact shows where the old wording is, saves it, and undoes it after asking")
 
+    # 58) Voice lines (D-090): written one per line on a character's card, kept as one line in the file, with the story's
+    #     picked lines shown beside them.
+    v_slug = c.post("/api/saves", json={"title": "Voice check", "mode": "simple", "premise": "A harbour."}).json()["slug"]
+    c.put(f"/api/saves/{v_slug}/world/pieces/characters.md", json={
+        "entry": {"title": "Hollis Wren", "slug": "hollis-wren", "body": "The tavern keeper."}})
+    vstore = server._engine(v_slug).store
+    vstore.append_turn("narrator", '"Leave that rope alone," Hollis says.')
+    for k in range(12):
+        vstore.append_turn("narrator", f"Rain {k}.")
+    page.evaluate(f"location.hash = '#edit/{v_slug}'")
+    page.wait_for_selector("[data-piece='characters.md|hollis-wren']", timeout=8000)
+    page.click("[data-piece='characters.md|hollis-wren']")
+    page.wait_for_selector("#p-voice", timeout=4000)
+    picked = page.inner_text(".voice-picked")
+    page.fill("#p-voice", "Aye.\nMind the step.")
+    page.click("#p-save")
+    page.wait_for_function("!document.querySelector('#p-voice') || !document.querySelector('#p-voice').offsetParent",
+                           timeout=6000)
+    kept = vstore.entries("characters.md")[0].attrs.get("voice_lines")
+    page.wait_for_selector("[data-piece='characters.md|hollis-wren']", timeout=8000)
+    page.wait_for_timeout(600)
+    page.click("[data-piece='characters.md|hollis-wren']")
+    page.wait_for_selector("#p-voice", timeout=4000)
+    again = page.input_value("#p-voice")
+    page.click("#p-cancel")
+    if "Leave that rope alone." not in picked or kept != "Aye. | Mind the step." or again != "Aye.\nMind the step.":
+        failures.append(f"voice lines: picked {picked!r}, kept {kept!r}, shown again {again!r}")
+    print("58) a character's own lines are written one per line and kept on the card; the story's picked ones are shown")
+
     browser.close()
 
 srv.should_exit = True

@@ -830,6 +830,7 @@ class _Assembly:
     followed: set = field(default_factory=set)   # slugs the follow pass rendered, so later stages do not repeat them
     web: list | None = None                      # the lore web's edges this turn (D-074), built when first needed
     memories: bool = True           # what the characters in play remember (D-087; settings: memory.character_memories)
+    voices: bool = False            # lines the characters in play said before (D-090; settings: memory.voice_lines)
     layout: str = "legacy"          # "cache" orders the sections by stability and sets the per-turn ones aside in `volatile` (D-072)
     volatile: str = ""              # the per-turn sections (the clock and location, clock or random macros), expanded; "" in the legacy layout
 
@@ -2097,14 +2098,14 @@ class MemoryStore:
                        scenes_tail: int = 4, budget_tokens: int = 8000,
                        retriever=None, follow_links: bool = False,
                        layout: str = "legacy", earlier: str = "",
-                       memories: bool = True) -> tuple[list[dict], str]:
+                       memories: bool = True, voices: bool = False) -> tuple[list[dict], str]:
         """`assemble`, and the per-turn text the cache layout (D-072) sets aside: (messages, volatile). In the legacy layout `volatile` is
         always "". The caller puts it in a system message just before the player's action. `earlier` is the story search's passages
         (D-075), already written as lines."""
         a = _Assembly(history=history, player_input=player_input,
                       scenes_tail=scenes_tail, budget_tokens=budget_tokens,
                       retriever=retriever, idx=self.index(),
-                      follow_links=bool(follow_links), memories=bool(memories),
+                      follow_links=bool(follow_links), memories=bool(memories), voices=bool(voices),
                       layout="cache" if layout == "cache" else "legacy")
         self._gather_sections(a)
         self._activate_lore(a)
@@ -2400,6 +2401,11 @@ class MemoryStore:
             remembered = charmemory.section(self, picked["characters.md"])
             if remembered:
                 sections.append((2, charmemory.SECTION_TITLE, remembered))
+        if a.voices and picked.get("characters.md"):
+            from . import voices
+            talk = voices.section(all_turns, self.entries("characters.md"), picked["characters.md"])
+            if talk:
+                sections.append((2, voices.SECTION_TITLE, talk))
         if hidden_hits:
             # Hidden entries are diverted here BEFORE the pinned/critical split
             # above, so the "always in context" contract has to be honoured again

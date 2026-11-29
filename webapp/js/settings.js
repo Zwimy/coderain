@@ -260,6 +260,14 @@ export async function renderSettings() {
         play remember, so it shapes how they act. See and edit each character's memories under <b>Edit</b> in a story. It is on
         unless you turn it off. It asks the memory pass for a little more, and has not been measured on a model yet.</p>
       <label>
+        <input type="checkbox" id="mm-voices" ${st.memory.voice_lines ? "checked" : ""}>
+        Match each character's voice
+      </label>
+      <p class="muted">Shows the writer a few lines each character in play said earlier, so they keep talking the same way. Only
+        lines whose speaker the story names beside them are used. Sample lines you write on a character's card always reach
+        the writer, with this on or off. Off until you turn it on: small models tend to copy sample lines word for word, and
+        this has not been measured.</p>
+      <label>
         <input type="checkbox" id="mm-follow" ${st.memory.follow_links ? "checked" : ""}>
         Follow connections (the lore web)
       </label>
@@ -611,6 +619,7 @@ export async function renderSettings() {
       },
       memory: {
         character_memories: $("#mm-remember").checked,
+        voice_lines: $("#mm-voices").checked,
         follow_links: $("#mm-follow").checked,
         tail_ties: $("#mm-ties").checked,
         story_search: $("#mm-search").checked,

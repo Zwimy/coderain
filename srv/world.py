@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from fastapi.responses import FileResponse
 from coderain import charmemory
 from coderain import fate
+from coderain import voices
 from coderain.memory import REPLY_LENGTHS
 from coderain.generator import _split_premise_body
 from coderain.generator import _write_premise_md
@@ -41,6 +42,8 @@ def save_world_full(slug: str):
     files = _piece_files(store)
     return {
         "slug": slug,
+        # Lines the story gave each character (D-090), shown in the editor so a good one can be made theirs.
+        "voices": voices.picked(store.turns(), store.entries("characters.md")),
         # What each character remembers (D-087), as the editor shows it: one line per memory.
         "memories": {who: [m.line() for m in sheet.memories] for who, sheet in charmemory.load(store).items()},
         "title": meta.get("title", slug),

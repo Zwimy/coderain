@@ -1,8 +1,8 @@
 /* The world builder: premise, pieces, custom lore types.
    Shared by scenarios and by a save's own copy of its world. */
 import {$, api, chipInput, esc, guard, sse, toast, view, whileBusy} from "./util.js";
-import {CHIPS, STAT_BOXES, TRAIT_HINT, TRAIT_LABEL, TRAIT_LIMIT, composeStats, csv, fieldsFor, mergeFill, parseStats,
-  unmanaged} from "./pieceform.js";
+import {CHIPS, STAT_BOXES, TRAIT_HINT, TRAIT_LABEL, TRAIT_LIMIT, composeStats, csv, fieldsFor, joinLines, mergeFill,
+  parseStats, splitLines, unmanaged} from "./pieceform.js";
 import {
   closeModal,
   confirmModal,
@@ -41,7 +41,10 @@ export async function renderBuilder(slug, scope = "scenario") {
   const backHash = isSave ? `#play/${slug}` : "#library";
   const w = await api(`${base}/full`);
   // A story's characters carry what they remember (D-087); the editor shows it on their card.
-  for (const p of w.pieces["characters.md"] || []) p.memories = (w.memories || {})[p.slug] || [];
+  for (const p of w.pieces["characters.md"] || []) {
+    p.memories = (w.memories || {})[p.slug] || [];
+    p.voices = (w.voices || {})[p.slug] || [];
+  }
   const field = (id, label, rows, val, ph) => `
     <div class="setting-panel">
       <div class="field-head">
@@ -501,7 +504,12 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
       <label>${esc(TRAIT_LABEL[f])} <span class="muted">${esc(TRAIT_HINT[f])}</span></label>
       ${f === "personality"
         ? `<input id="p-${f}" maxlength="${TRAIT_LIMIT[f]}" value="${esc(a[f] || "")}">`
-        : `<textarea id="p-${f}" rows="2" maxlength="${TRAIT_LIMIT[f]}">${esc(a[f] || "")}</textarea>`}`).join("")}` : ""}
+        : `<textarea id="p-${f}" rows="2" maxlength="${TRAIT_LIMIT[f]}">${esc(a[f] || "")}</textarea>`}`).join("")}
+    <label for="p-voice">Lines they say <span class="muted">(one per line, in their own voice)</span></label>
+    <textarea id="p-voice" rows="3">${esc(splitLines(a.voice_lines))}</textarea>
+    ${piece && piece.voices && piece.voices.length ? `<p class="muted">Picked from the story (used when "Match each
+      character's voice" is on in Settings):</p>
+      <ul class="muted voice-picked">${piece.voices.map(v => `<li>"${esc(v)}"</li>`).join("")}</ul>` : ""}` : ""}
     ${isItem ? `<label>Rarity</label>
       <select id="p-rarity">${["", "common", "uncommon", "rare", "epic",
         "legendary"].map(v => `<option ${v === (a.rarity || "") ? "selected"
@@ -606,7 +614,8 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
     for (const f of fields) {
       const el = $("#" + f.id);
       if (!el) continue;
-      attrs[f.attr] = f.kind === "check" ? (el.checked ? "true" : "") : el.value.trim();
+      attrs[f.attr] = f.kind === "check" ? (el.checked ? "true" : "") : f.kind === "lines" ? joinLines(el.value)
+        : el.value.trim();
     }
     for (const c of CHIPS) attrs[c] = chips[c].get().join(", ");
     return {
@@ -629,7 +638,7 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
       const el = $("#" + f.id);
       if (!el) continue;
       if (f.kind === "check") el.checked = ea[f.attr] === "true";
-      else el.value = ea[f.attr] || "";
+      else el.value = f.kind === "lines" ? splitLines(ea[f.attr]) : ea[f.attr] || "";
     }
     for (const c of CHIPS) chips[c].set(csv(ea[c]));
     carried = unmanaged(ea);

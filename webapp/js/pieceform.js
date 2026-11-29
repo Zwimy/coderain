@@ -7,7 +7,8 @@
    collect() reads every field in it, fill() writes every field in it, and the merge decides what an AI answer
    changes (everything it states; anything it leaves out stays as the author had it). */
 
-/* kind: text | check | num. `only` limits a field to a kind of piece (characters, events, items, threads). */
+/* kind: text | check | lines (one per line in the form, " | " between them in the file). `only` limits a field to a kind of
+   piece (characters, events, items, threads). */
 export const FIELDS = [
   {attr: "weight", id: "p-weight", kind: "text"},
   {attr: "triggers", id: "p-triggers", kind: "text"},
@@ -31,6 +32,7 @@ export const FIELDS = [
   {attr: "weaknesses", id: "p-weaknesses", kind: "text", only: "characters.md"},
   {attr: "personality", id: "p-personality", kind: "text", only: "characters.md"},
   {attr: "goals", id: "p-goals", kind: "text", only: "characters.md"},
+  {attr: "voice_lines", id: "p-voice", kind: "lines", only: "characters.md"},
   {attr: "once", id: "p-once", kind: "check", only: "events.md"},
   {attr: "rarity", id: "p-rarity", kind: "text", only: "items.md"},
   {attr: "objectives", id: "p-objectives", kind: "text", only: "threads.md"},
@@ -68,6 +70,9 @@ export function composeStats(boxes, other, names = STAT_BOXES) {
   const rest = String(other ?? "").trim();
   return [...out, ...(rest ? [rest] : [])].join(", ");
 }
+
+export const splitLines = s => String(s ?? "").split("|").map(x => x.trim()).filter(Boolean).join("\n");
+export const joinLines = s => String(s ?? "").split("\n").map(x => x.replace(/\|/g, "/").trim()).filter(Boolean).join(" | ");
 
 export const csv = s => String(s ?? "").split(",").map(x => x.trim()).filter(Boolean);
 

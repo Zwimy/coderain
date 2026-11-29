@@ -40,6 +40,9 @@ measured on another (D-081).
 - The status block's label reached the reader in most small-model replies for months; no probe read the shown text (D-080).
 - The model check now asks every model for the block, the memory summary, the chapter plan and the planning step (D-079, D-081).
 
+**Characters' voices drift into one another**
+- Voice lines: the author's on the card, and with the switch on lines the story names their speaker for (D-090). Off, not measured.
+
 **Characters forget what happened to them, or how someone treated them**
 - Folds keep status, goals and ties, but a tie's note never changes (D-059) and events fade into the synopsis. Per-character memories, checked
   by code, shown to the writer beside the cards in play; not measured on a model yet (D-087). Earlier turns are read on request (D-088).
@@ -4068,3 +4071,26 @@ story, they are not events in it.
 
 Tests: `retcon_test.py`, browser case 57. Case 56 and 57 also wait for their own story to paint: case 57 first ran its dialog on the previous
 case's page, still on screen.
+
+
+## D-090: Characters keep their voice from lines they said (2026-11-29, plan phase 4 "voice anchors")
+
+**What the plan asked.** For each character, 4 to 6 real lines harvested from accepted turns, refreshed about every 100 turns. D-064 left it
+unbuilt because it needs to know who said a line.
+
+**Two sources.** The author's own lines on the card ("Lines they say" in the character editor, `voice_lines:`), which reach the writer with the card,
+switch or no switch. And with `memory.voice_lines` on, lines picked from the story by code: only narrator turns older than the newest 12 (those are
+in the prompt already), only a quoted line of 8 to 200 characters whose speaker is named right beside it ("...," Hollis says / says Hollis /
+Hollis says, "..."), by a name no other character shares. **A pronoun is never followed** (D-024 is what that costs), and "you" is the player.
+Near-copies count once. The first six fill the slots; after that at most one is swapped per 100 turns, oldest first, so a voice that has drifted
+cannot quickly become its own example. The author's lines take slots first. Worked out from the transcript each turn, so undo and branches need
+nothing. Shown for the characters in play, 1,500 characters at most, in a section of their own; a companion's chat gets its own. The editor shows
+a story's picked lines, so a good one can be copied onto the card.
+
+**Off by default.** Small models copy lines they are shown (D-069, D-070, gemma3:4b), which this could feed, and nothing here is measured. To
+check when tests run: whether voices stay more distinct, and whether replies start repeating the sample lines.
+
+**Known limits.** Narration that names someone and then quotes another ("The man who knew Hollis says, ...") would give Hollis the line; the editor
+shows the picked lines so such a slip is visible. Present and past tense verbs from a fixed list; a speaker told by anything else is missed.
+
+Tests: `voices_test.py`, `pieceform_test.py` case 1, browser case 58.

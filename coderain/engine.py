@@ -17,6 +17,7 @@ from typing import Iterator
 from . import fate as fate_mod
 from . import charmemory
 from . import retcon
+from . import voices
 from . import features
 from . import retry as retry_mod
 from . import sidecar as sidecar_mod
@@ -260,6 +261,8 @@ class Engine:
         self.follow_links = facts_switch(config.memory, "follow_links")
         # What the characters in play remember reaches the writer (D-087), and folds collect it (summarizer.remember).
         self.character_memories = facts_switch(config.memory, "character_memories")
+        # Show lines each character in play said before, to keep their voice (D-090). Off until asked for, `is True`.
+        self.voice_lines = config.memory.get("voice_lines") is True
         # Fold memory after the reply is handed over, while the next turn may already run (D-077). The web server runs it; every
         # other front end folds inline as before. `fold_events` collects what background folds did, for the next reply's events.
         self.background_folds = config.memory.get("background_folds") is True
@@ -423,7 +426,8 @@ class Engine:
                                                        follow_links=self.follow_links,
                                                        layout=layout,
                                                        earlier=earlier,
-                                                       memories=self.character_memories)
+                                                       memories=self.character_memories,
+                                                       voices=self.voice_lines)
         if layout == "legacy":
             return self._augment_style(self._augment_rpg(messages))
         messages, sheet = self._static_rpg(messages)
@@ -1534,6 +1538,8 @@ class Engine:
         remembered = (charmemory.block(comp.title, charmemory.memories_of(self.store, slug))
                       if self.character_memories else "")
         changed = retcon.lines_for_prompt(self.store)
+        said = (voices.section(self.store.turns(), self.store.entries("characters.md"), [comp])
+                if self.voice_lines else "")
         sys = (f"You ARE {comp.title}, a companion travelling with the player in "
                "an interactive story. This is a PRIVATE conversation between "
                "story turns — speak in first person, fully in character (see "
@@ -1544,6 +1550,7 @@ class Engine:
                + comp.render()
                + (f"\n# WHAT YOU REMEMBER\n{remembered}" if remembered else "")
                + (f"\n\n# {AUTHOR_CHANGES_TITLE.upper()}\n{changed}" if changed else "")
+               + (f"\n\n# HOW YOU TALK (lines you have said; do not repeat them)\n{said}" if said else "")
                + (f"\n# YOUR CURRENT STATE\n{mood}" if mood else "")
                + (f"\n\n# WHAT JUST HAPPENED IN THE STORY\n{story}" if story
                   else "")

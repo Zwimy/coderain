@@ -65,6 +65,7 @@ out.composed = pf.composeStats(out.parsed.boxes, out.parsed.other);
 out.partial = pf.composeStats({strength: "", agility: "0"}, "  ");
 out.nothing = [pf.composeStats(pf.parseStats("").boxes, pf.parseStats("").other), pf.parseStats(undefined)];
 out.boxes = pf.STAT_BOXES;
+out.lines = [pf.splitLines(" Aye. |  | Mind the | step."), pf.joinLines("Aye.\n\n  Mind a | b. \n"), pf.splitLines(undefined)];
 console.log(JSON.stringify(out));
 """ % json.dumps((JS / "pieceform.js").as_uri())
 
@@ -79,10 +80,11 @@ def test_table():
               "triggers_all", "triggers_not", "semantic", "recurse"}
     assert set(o["places"]) == common, o["places"]
     assert set(o["chars"]) == common | {"playable", "stats", "skills", "wants", "motivation", "strengths",
-                                        "weaknesses", "personality", "goals"}, o["chars"]
+                                        "weaknesses", "personality", "goals", "voice_lines"}, o["chars"]
     assert set(o["events"]) == common | {"once"} and set(o["items"]) == common | {"rarity"}, (o["events"], o["items"])
     assert set(o["threads"]) == common | {"objectives"}, o["threads"]
-    print("1. unique ids and attributes; each kind of piece gets exactly its own fields (a character 22, a place 13)")
+    assert o["lines"] == ["Aye.\nMind the\nstep.", "Aye. | Mind a / b.", ""], o["lines"]   # one per line, "|" kept apart
+    print("1. unique ids and attributes; each kind of piece gets exactly its own fields (a character 23, a place 13)")
 
 
 def test_merge_is_lossless():
