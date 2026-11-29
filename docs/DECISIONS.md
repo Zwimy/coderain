@@ -40,6 +40,11 @@ measured on another (D-081).
 - The status block's label reached the reader in most small-model replies for months; no probe read the shown text (D-080).
 - The model check now asks every model for the block, the memory summary, the chapter plan and the planning step (D-079, D-081).
 
+**One person ends up as two entries**
+- A fold writing a second slug for someone on file: one name is one entry (D-029). Duplicates already made: merged on request, with
+  an undo (D-030, D-038, D-065). Another entry's name is never an alias (D-039).
+- A title in front of a name ("Master Renn", "Renn") no longer makes a second character, when only one name carries it (D-083).
+
 ---
 
 ## D-001 — A pinned entry does not consume its inclusion group's winner
@@ -3892,3 +3897,38 @@ result. **One scored leak was not a character:** the narrator named the secret a
 secret is scored wherever the reply writes it (D-058's rule), so the check's label now says that.
 
 Tests: `soak_check_test.py` cases 1, 3, 5, 8 and 9.
+
+
+## D-082: No loop that rewrites the app, and no list of the writer's mistakes (owner's call, 2026-11-29)
+
+**Asked** after the SIM paper: should the app improve its own harness automatically, and should the story writer be given a list of its past mistakes?
+Two agents argued for and against until both signed one text: build neither. **The owner follows it.**
+
+**What stands.** Changes are tried by hand, with the prediction written first (D-081). A change judged on the check must also gain on a second story the
+proposer does not see, with 58 fresh replies an arm, and the must-not-worsen checks retested. Corrections go in the fields the app already has: a
+character's traits, the author's note ("Near the action"), canon corrections, the story's own files; mechanical faults are fixed in code. No quoted bad
+reply and no secret goes into any note.
+
+**What would reopen it.** A loop: three more stories that pass a no-facts control (one kept outside the repo), an acceptance rule that by calculation
+accepts an unchanged harness at most 1 time in 20, and a hand-run pilot that wins on the hidden story. A mistake note: a test where, on two models, a
+note naming the mistake beats an instruction saying what to do, without making another check worse; or a working instruction no existing field can
+carry. The full agreed text is the owner's, outside the repo.
+
+
+## D-083: "Master Renn" and "Renn" are one character (2026-11-29)
+
+**Why.** Deferred in D-065's time as undefined. A fold that wrote a titled name for someone on file made a second character, each holding half of them.
+
+**Rule** (`Summarizer._titled_slug`, `memory.split_honorific`). When a fold's character is not on file under its slug or whole name, and exactly one
+character has that name with or without a title in front, and exactly one of the two names carries a title, they are one: the fold writes to that entry,
+the other name becomes an alias (so a mention by it brings them into play), and the fold's events say so. Two titled names are two people ("Mr Pike",
+"Mrs Pike"). Family words and "old"/"young" are not titles ("Father Renn" may be Renn's father). A surname alone is not enough. With two entries
+already sharing the name, a third form joins neither. Characters only; a "Lady Chapel" stays a place of its own.
+
+**Why this narrow.** A merge cannot be undone from the fold (invariant 6); a duplicate can be merged later in the Duplicates dialog. The rule only joins
+where the one other reading would be a coincidence of two characters with the same name, one titled.
+
+**What would change this.** A story where a titled and a bare name really are two people (a father and a son both "Renn", one "Sir"): the entry in
+`characters.md` can be split by hand, and a rule needing the owner's yes would replace the automatic join.
+
+Tests: `tests/two_names_test.py`.

@@ -19,7 +19,7 @@ import re
 from .llm import emit_json_ex
 from .llm import stage as llm_stage
 from .memory import (ENTITY_FILES, Entry, KIND_FILE, MemoryStore, _attr_true, name_key,
-                     trigger_hit, usable_alias)
+                     split_honorific, trigger_hit, usable_alias)
 
 SCENE_INSTRUCTION = """\
 You are the story's memory keeper. Fold the TURNS below into ONE concise scene
@@ -293,6 +293,21 @@ class Summarizer:
             return next((e.slug for e in same if e.slug == _slugify(title)), same[0].slug)
         return slug
 
+    @staticmethod
+    def _titled_slug(entries: list[Entry], title: str) -> str:
+        """The character who is `title` with or without a title in front ("Master Renn" and "Renn"), or "" (D-083).
+
+        Only when exactly ONE entry has that name under any title, and exactly one of the two names carries a title:
+        "Mr Pike" and "Mrs Pike" are two people, and where "Renn" and "Sir Renn" are both on file, which one a "Captain
+        Renn" is cannot be known. A surname is not enough ("Master Renn" is not taken to be "Tobiah Renn")."""
+        said, bare = split_honorific(title)
+        if not bare:
+            return ""
+        found = [e for e in entries if split_honorific(e.title)[1] == bare]
+        if len(found) != 1 or bool(said) == bool(split_honorific(found[0].title)[0]):
+            return ""
+        return found[0].slug
+
     # --- apply validated promotions ---
     def _apply_promotions(self, obj: dict) -> list[str]:
         events: list[str] = []
@@ -330,13 +345,21 @@ class Summarizer:
                             f"kind={kind!r:.40} slug={str(p.get('slug'))!r:.40} "
                             f"{'(no detail)' if not detail else ''}")
                 continue
+            other_name = ""                 # the fold's own title, kept as an alias when it names an entry another way
             if rel in ENTITY_FILES:
                 if rel not in registry:
                     registry[rel] = self.store.entries(rel)
                 found = self._existing_slug(registry[rel], slug, title)
+                if (found == slug and kind == "character"
+                        and not any(e.slug == slug for e in registry[rel])):
+                    titled = self._titled_slug(registry[rel], title)
+                    if titled:
+                        found, other_name = titled, title
+                        events.append(f"memory: {title} is {titled} by another name")
                 if found != slug:
-                    events.append(f"memory: [[{kind}:{found}]] already exists; "
-                                  f"the fold's slug {slug!r:.40} was merged into it")
+                    if not other_name:
+                        events.append(f"memory: [[{kind}:{found}]] already exists; "
+                                      f"the fold's slug {slug!r:.40} was merged into it")
                     slug = found
             if kind == "character" and slug in player_slugs:
                 # Not a degradation — a promotion the engine is right to refuse.
@@ -429,6 +452,8 @@ class Summarizer:
                 if usable_alias(a, taken):
                     clean.append(a)
                     taken.add(name_key(a))
+            if other_name:                  # so the story's next mention of that name brings this character into play
+                clean.insert(0, _one_line(other_name).replace(",", " "))
             entry = Entry(title=title, slug=slug, aliases=clean,
                           importance=importance,
                           attrs=attrs, body=detail)

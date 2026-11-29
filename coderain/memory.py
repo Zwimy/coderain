@@ -135,6 +135,24 @@ def name_key(name) -> str:
     return " ".join(words)
 
 
+# Titles that go in front of a person's name without making them someone else (D-083). Family words (father, sister, uncle) and
+# "old"/"young" are left out on purpose: "Father Renn" may be Renn's father, "Young Renn" his son.
+HONORIFICS = frozenset({
+    "mr", "mrs", "ms", "miss", "mister", "mistress", "master", "sir", "dame", "lord", "lady", "dr", "doctor", "prof",
+    "professor", "capt", "captain", "sgt", "sergeant", "lt", "lieutenant", "commander", "colonel", "major", "general",
+    "constable", "officer", "inspector", "detective", "reverend", "judge", "king", "queen", "prince", "princess", "duke",
+    "duchess", "count", "countess", "baron", "baroness"})
+
+
+def split_honorific(name) -> tuple[str, str]:
+    """(the title in front of `name` or "", the rest as a name key). "Captain Renn" -> ("captain", "renn"), "Renn" ->
+    ("", "renn"). A name that is only a title keeps it as its name."""
+    words = name_key(name).split()
+    if len(words) > 1 and words[0] in HONORIFICS:
+        return words[0], " ".join(words[1:])
+    return "", " ".join(words)
+
+
 def usable_alias(alias, taken: set[str]) -> bool:
     """Is this a name an entry could answer to, and a new one? Refuses an empty one, a
     repeat (same key), a run-on (more than MAX_ALIAS_WORDS words), and one that says a
