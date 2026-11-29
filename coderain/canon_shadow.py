@@ -51,6 +51,8 @@ Off unless config.yaml says so:
                                   # Qwen3.5 otherwise spends its whole answer budget thinking, D-040)
       accessories: false          # true: the reader also files worn ornaments (hairpins, beads, rings, D-044).
                                   # Off until measured on a model; the slot works by hand either way
+      focus: false                # true: when the player's action names one character, read the reply a second time
+                                  # about them alone (D-091); one more call on those turns, unmeasured
 
 What a turn's card did is in <save>/canon/injections.jsonl (one row of counts per turn)
 and <save>/canon/card-last.txt (the last card in full, marked sent or preview).
@@ -72,6 +74,7 @@ from canon.card import Card, Snapshot, build_card, content_hash, coverage
 from canon.corrections import FILE as CORRECTIONS_FILE
 from canon.corrections import apply_to, describe, held_values, parse as parse_corrections, plan as plan_corrections, refusals, state_values
 from canon.ledger import LedgerCorrupt, LedgerError
+from canon.pipeline import named_one
 from canon.state import project
 from canon.pipeline import process_turn
 from canon.referents import gender_votes
@@ -88,7 +91,7 @@ DEFAULTS = {"shadow": False, "model": "gemma3:4b", "host": "http://localhost:114
             "num_ctx": 8192, "backfill": 200, "max_errors": 3,
             "inject": "off", "card_chars": 2400, "inject_state": True,
             "identity": "needed", "identity_via_pronoun": False, "think": False,
-            "accessories": False}
+            "accessories": False, "focus": False}
 _ROWS_KEEP = 6000                    # rows.jsonl is trimmed to this many lines
 IDENTITY_REACH = 2                   # sentences a pronoun may look back for its name when identity_via_pronoun is on
 RECENT_FOR_CARD = 4                  # latest turns whose names pick the cast
@@ -143,6 +146,9 @@ def settings(raw) -> dict:
     # model, because it changes the prompt every other slot is read through. The slot itself (card,
     # corrections, panel) works either way, so an author can add one by hand.
     out["accessories"] = sec.get("accessories") is True
+    # A second read about only the character the player's action named (D-091). One more local call on those turns;
+    # off until measured.
+    out["focus"] = sec.get("focus") is True
     out["identity"] = "always" if isinstance(sec.get("identity"), str) and sec["identity"].strip().lower() == "always" else "needed"
     pl = sec.get("player")
     out["player"] = (pl.strip() if isinstance(pl, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", pl.strip())
@@ -547,9 +553,11 @@ class CanonShadow:
                 who = passage_who(cstore.canon, prose, votes=votes, player=player,
                                   before=before, player_is=player_gender(player_text),
                                   identity_reach=IDENTITY_REACH if self.cfg["identity_via_pronoun"] else None)
+                action = now[idx - 2]["text"] if idx >= 2 and now[idx - 2]["role"] == "player" else ""
+                focus = named_one(cstore.canon, action, player) if self.cfg["focus"] and action else None
                 rep = process_turn(cstore, idx, prose, self._get_scribe(),
                                    create_unknown=False, record_contradictions=True, who=who,
-                                   refused=refused)
+                                   refused=refused, focus=focus)
                 v = gender_votes(cstore.canon, prose, player)
                 row = turn_row(idx, rep, v)
                 if rep.extraction.status in ("error", "empty_output"):

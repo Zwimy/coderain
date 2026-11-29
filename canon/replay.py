@@ -296,6 +296,8 @@ def turn_row(idx: int, rep, votes: dict | None = None) -> dict:
     reasons = Counter(d.reason for d in rep.decisions if d.reason)
     via = Counter(d.via for d in rep.decisions if d.via and d.status == "commit")
     extra = {**({"votes": votes} if votes else {}), **({"via": dict(via)} if via else {})}
+    if rep.focused_status:                  # the focused second read (D-091): how much it added, and how it went
+        extra.update(focused_added=rep.focused_added, focused=rep.focused_status)
     return {**extra, "turn": idx, "skipped": False,
             "status": rep.extraction.status,
             "error": rep.extraction.error[:120],

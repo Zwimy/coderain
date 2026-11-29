@@ -32,7 +32,8 @@ measured on another (D-081).
 **A character's looks drift**
 - The canon card did not help in its first long soak (D-029); after the fixes between (D-022 to D-041 and others), 111 of 119 named
   colours were right with it against 11 of 63 without, 1,000 turns, gemma3:4b, looks stated by the author (D-069). It also helped
-  Gemma 4 E4B (D-071). It has much less to carry when the story must supply the looks (D-034).
+  Gemma 4 E4B (D-071). It has much less to carry when the story must supply the looks (D-034). For that case, a second read about the
+  character the action names is built, off and unmeasured (D-091).
 
 **Model output the app cannot use, or shows when it should not**
 - A reader that thinks, or replies with nothing: asked not to reason; an empty reply is a failure (D-040).
@@ -4094,3 +4095,18 @@ check when tests run: whether voices stay more distinct, and whether replies sta
 shows the picked lines so such a slip is visible. Present and past tense verbs from a fixed list; a speaker told by anything else is missed.
 
 Tests: `voices_test.py`, `pieceform_test.py` case 1, browser case 58.
+
+
+## D-091: A second read about the one character the player's action names (2026-11-29, D-034's second idea)
+
+**What.** With `canon: {focus: true}`, when the action before a reply names exactly one character other than the player (a name, an alias, or a name
+word no one else has), the reader reads the reply again asked about that character alone. The system prompt is unchanged, so a prompt cache still
+serves both reads. Only claims about that character that the full read did not make are added, and every one goes through the same checks: nothing
+about who may be named by a pronoun changes (D-024, D-035). A failed focused read costs only what it might have added; after a failed full read the
+model is not asked again. The turn's row records what the second read added (`focused_added`) and how it went.
+
+**Off by default.** It is one more local call on those turns, and whether it finds more of what a story establishes (D-034: 3 of 9 looks with
+gemma3:4b) is not measured. To check when tests run: capture and wrong values on one fixed transcript, on and off (D-036's method, since two
+soak runs tell two different stories).
+
+Tests: `canon_focus_test.py`; the other canon tests pass unchanged.

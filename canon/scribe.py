@@ -78,8 +78,9 @@ Answer: {{"claims":[]}}
 """
 
 
-def build_prompt(prose: str, roster: list[dict], accessories: bool = False) -> tuple[str, str]:
-    """(system, user). Pure, so it can be tested and its size reasoned about."""
+def build_prompt(prose: str, roster: list[dict], accessories: bool = False, only: str | None = None) -> tuple[str, str]:
+    """(system, user). Pure, so it can be tested and its size reasoned about. `only` asks about that one character alone
+    (D-091); the system prompt stays the same, so a server's prompt cache still serves both reads."""
     asked = slots(accessories)
     slot_lines = "\n".join(f"- {k}: {v}" for k, v in SLOT_HELP.items() if k in asked)
     if roster:
@@ -89,6 +90,8 @@ def build_prompt(prose: str, roster: list[dict], accessories: bool = False) -> t
         known = f"Characters in this story: {names}."
     else:
         known = "No characters are known yet; name anyone the passage describes."
+    if only:
+        known += f"\nReport only the facts about {only}. Skip every other character."
     return SYSTEM.format(slots=slot_lines), f'{known}\n\nPassage:\n"""\n{prose}\n"""'
 
 
@@ -143,12 +146,12 @@ class Scribe:
         self.llm = llm
         self.accessories = accessories      # ask about worn ornaments too (D-044): off until measured
 
-    def extract(self, prose: str, roster: list[dict]) -> Extraction:
+    def extract(self, prose: str, roster: list[dict], only: str | None = None) -> Extraction:
         started = time.time()
         out = Extraction()
         raws: list[str] = []
         for piece in chunks(prose):
-            system, user = build_prompt(piece, roster, self.accessories)
+            system, user = build_prompt(piece, roster, self.accessories, only)
             try:
                 raw = self.llm.complete(system, user, schema(self.accessories))
             except ScribeError as exc:
