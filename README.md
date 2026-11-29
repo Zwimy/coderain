@@ -30,6 +30,16 @@ keep it going — but everything is here, forever, for everyone.
   comes into play the writer is also told about what is connected to it, in either
   direction, and the key facts are said again next to your action. Entries marked
   secret are never brought in this way. Both can be turned off in Settings.
+- **Characters remember what happens to them.** Who hurt, helped, loved or
+  betrayed them, what was promised, what they lost, and what you did to them. The
+  memory pass collects it as the story goes, code checks it, and the writer lets it
+  shape how they act. Read and edit it on each character's card; "Memories..." in
+  the Memory window reads older turns for stories already under way.
+- **Change a fact.** Say what is true now and every later reply and summary is told
+  it, over anything older that disagrees. It can also replace the old wording across
+  the story's memory files, with a preview and an undo.
+- **Keep voices apart.** Write a few lines in a character's own voice on their card,
+  or turn on "Match each character's voice" to reuse lines the story gave them.
 - **Search of the story's own words.** Optionally, each turn finds passages from
   far back that match what you are doing and quotes them to the writer, so an
   exact line said long ago can come back. It runs locally in SQLite, by keyword,
@@ -147,6 +157,7 @@ canon:
   shadow: true
   model: llama3.1:8b     # the reader we recommend: it reads more precisely than gemma3:4b
   inject: preview        # start here: build the card every turn but send nothing
+  # focus: true          # read again about the one character your action names (one more call on those turns)
 ```
 
 Run `ollama pull llama3.1:8b` first. On an 8 GB card the reader and the writer take
