@@ -1,7 +1,8 @@
 /* The world builder: premise, pieces, custom lore types.
    Shared by scenarios and by a save's own copy of its world. */
 import {$, api, chipInput, esc, guard, sse, toast, view, whileBusy} from "./util.js";
-import {CHIPS, TRAIT_HINT, TRAIT_LABEL, TRAIT_LIMIT, csv, fieldsFor, mergeFill, unmanaged} from "./pieceform.js";
+import {CHIPS, STAT_BOXES, TRAIT_HINT, TRAIT_LABEL, TRAIT_LIMIT, composeStats, csv, fieldsFor, mergeFill, parseStats,
+  unmanaged} from "./pieceform.js";
 import {
   closeModal,
   confirmModal,
@@ -415,14 +416,17 @@ export async function renderBuilder(slug, scope = "scenario") {
   });
 }
 
-/* piece editor modal — shared by the builder (writes to the world) and the
-   Library page (lib = {id, type}: writes to /api/library instead) */
+/* The piece editor: shared by the builder (writes to the world) and the Library page (lib = {id, type}: writes to
+   /api/library instead, or through lib.save / lib.remove). It is also the ONE character editor (D-084): a library
+   character comes in as a characters.md entry, with lib.save writing it back to the character library. */
 export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = null) {
   base = base || `/api/scenarios/${slug}`;
   vocab = vocab || {traits: [], entities: []};
   const kind = PIECE_KIND(rel);
-  const a = (piece && piece.attrs) || {};
   const isChar = rel === "characters.md";
+  const newLibraryChar = !piece && Boolean(lib) && isChar;       // as before: playable unless unticked, and importance 4
+  const a = (piece && piece.attrs) || (newLibraryChar ? {playable: "true"} : {});
+  const gone = lib ? "Worlds already using it keep their copy." : "This removes it from this world.";
   const isEvent = rel === "events.md";
   const isItem = rel === "items.md";
   const isThread = rel === "threads.md";
@@ -433,7 +437,7 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
   openModal(`
     <h1>${piece ? "Edit" : "New"} ${esc(kind)}</h1>
     <div class="row" style="align-items:flex-end">
-      <div style="flex:2"><label>Title</label>
+      <div style="flex:2"><label>${isChar ? "Name" : "Title"}</label>
         <input id="p-title" maxlength="200" value="${esc(piece ? piece.title : "")}"></div>
       <div><button class="mini" id="p-seed" style="width:100%">✨ Seed from idea</button></div>
       <div><button class="mini" id="p-improve" style="width:100%"
@@ -451,7 +455,7 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
     <div class="row">
       <div><label>Importance 1-5</label>
         <input id="p-imp" type="number" min="1" max="5"
-          value="${esc(piece ? piece.importance : 3)}"></div>
+          value="${esc(piece ? piece.importance : newLibraryChar ? 4 : 3)}"></div>
       <div><label>Weight</label>
         <select id="p-weight">${["", "minor", "supplementary", "standard",
           "important", "critical"].map(v => `<option ${v === (a.weight || "")
@@ -466,7 +470,7 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
     <div class="row">
       ${check("p-pinned", "Pinned (always in context)", a.pinned === "true")}
       ${check("p-hidden", "Hidden (secret lore)", a.hidden === "true")}
-      ${isChar ? check("p-playable", "Playable ★", a.playable === "true") : ""}
+      ${isChar ? check("p-playable", "Playable ★ (can be the story's protagonist)", a.playable === "true") : ""}
       ${isEvent ? check("p-once", "Fires once", a.once === "true") : ""}
     </div>
     ${isChar ? `<label>Wants (their goal right now: what they are trying to get)</label>
@@ -478,12 +482,17 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
       <p class="muted">The story keeps these current: as the fiction changes what a
         character is after, the memory pass rewrites them. A character with no goal
         gets one filled in the next time they appear in a scene.</p>
-      <div class="row">
-      <div><label>Stats ("strength 3, agility 2")</label>
-        <input id="p-stats" value="${esc(a.stats || "")}"></div>
-      <div><label>Skills ("name (stat), …")</label>
-        <input id="p-skills" value="${esc(a.skills || "")}"></div>
-    </div>
+      <label>Skills ("name (stat), …")</label>
+      <input id="p-skills" value="${esc(a.skills || "")}" placeholder="lockpicking (agility), old tongues (knowledge)">
+      <fieldset class="stat-set"><legend>Stats</legend>
+        <div class="stat-grid">${STAT_BOXES.map(s => `<div><label>${esc(s)}</label>
+          <input type="number" min="-5" max="10" data-stat="${esc(s)}"></div>`).join("")}</div>
+        <div ${lib ? "hidden" : ""}><!-- the character library keeps the six boxes only, so nothing else is offered there -->
+          <label>Other stats (for a story with its own rules)</label>
+          <input id="p-stats-other" placeholder="luck 2">
+        </div>
+        <input type="hidden" id="p-stats" value="${esc(a.stats || "")}">
+      </fieldset>
     ${["strengths", "weaknesses", "personality", "goals"].map(f => `
       <label>${esc(TRAIT_LABEL[f])} <span class="muted">${esc(TRAIT_HINT[f])}</span></label>
       ${f === "personality"
@@ -495,7 +504,7 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
         : ""}>${v}</option>`).join("")}</select>` : ""}
     ${isThread ? `<label>Objectives (semicolon-separated)</label>
       <input id="p-objectives" value="${esc(a.objectives || "")}">` : ""}
-    <label>Content</label>
+    <label>${isChar ? "Description" : "Content"}</label>
     <textarea id="p-body" rows="8">${esc(piece ? piece.body : "")}</textarea>
     <details class="adv">
       <summary>Activation (advanced)</summary>
@@ -560,6 +569,21 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
         .map(e => ({label: e.title, value: e.slug})),
       placeholder: "link a character, place, faction…"}),
   };
+  // The stat boxes show the hidden `stats` field and write it back only when one of them is changed, so a line nobody
+  // touched is saved exactly as it was.
+  const statBoxes = isChar ? [...modalCard.querySelectorAll("input[data-stat]")] : [];
+  const showStats = () => {
+    if (!isChar) return;
+    const {boxes, other} = parseStats($("#p-stats").value);
+    for (const el of statBoxes) el.value = boxes[el.dataset.stat] ?? "";
+    $("#p-stats-other").value = other;
+  };
+  const readStats = () => {
+    $("#p-stats").value = composeStats(Object.fromEntries(statBoxes.map(el => [el.dataset.stat, el.value])),
+                                       $("#p-stats-other").value);
+  };
+  for (const el of [...statBoxes, ...(isChar ? [$("#p-stats-other")] : [])]) el.addEventListener("input", readStats);
+  showStats();
   // Attributes the form does not manage ride along untouched, so an entry's extra
   // header lines survive an edit (and an AI result replaces the ones it states).
   let carried = unmanaged(a);
@@ -600,6 +624,7 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
     }
     for (const c of CHIPS) chips[c].set(csv(ea[c]));
     carried = unmanaged(ea);
+    showStats();
   };
   // What an AI answer changes is decided in pieceform.js: everything it states, nothing it leaves out.
   const fill = entry => apply(mergeFill(collect(), entry));
@@ -626,25 +651,28 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
   $("#p-cancel").addEventListener("click", closeModal);
   $("#p-save").addEventListener("click", ev => whileBusy(ev.currentTarget, async () => {
     const entry = collect();
-    if (!entry.title) { toast("A piece needs a title."); return; }
+    if (!entry.title) {
+      toast(isChar ? "A character needs a name." : "A piece needs a title.");
+      $("#p-title").focus();
+      return;
+    }
     // Guarded: a 409 (turn generating) used to close nothing, save nothing and
     // say nothing, losing everything typed into the form.
     const ok = await guard(() => lib
-      ? api("/api/library", {method: "POST", body: {
-          type: lib.type, entry, id: lib.id || ""}})
+      ? (lib.save ? lib.save(entry) : api("/api/library", {method: "POST", body: {
+          type: lib.type, entry, id: lib.id || ""}}))
       : api(`${base}/pieces/${rel}`, {method: "PUT", body: {
           entry, old_slug: piece ? piece.slug : ""}}),
-      "Couldn't save this piece");
+      isChar ? "Couldn't save the character" : "Couldn't save this piece");
     if (ok === undefined) return;            // keep the form open
     closeModal();
     render();
   }));
   const del = $("#p-delete");
   if (del) del.addEventListener("click", async () => {
-    if (!await confirmModal(`Delete “${piece.title}”?`,
-                            "This removes it from this world.")) return;
+    if (!await confirmModal(`Delete “${piece.title}”?`, gone)) return;
     const ok = await guard(() => lib
-      ? api(`/api/library/${lib.id}`, {method: "DELETE"})
+      ? (lib.remove ? lib.remove() : api(`/api/library/${lib.id}`, {method: "DELETE"}))
       : api(`${base}/pieces/${rel}/${piece.slug}`, {method: "DELETE"}),
       "Couldn't delete this piece");
     if (ok === undefined) return;

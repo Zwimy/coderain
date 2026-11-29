@@ -48,6 +48,27 @@ export const TRAIT_HINT = {
 };
 export const TRAIT_LIMIT = {strengths: 300, weaknesses: 300, personality: 80, goals: 300};
 
+/* A character's `stats:` line, "strength 3, agility 2" (or "strength: 3"), as the six number boxes show it. A stat the boxes
+   do not have (a story with its own rules) is kept as text beside them, so editing never loses it. */
+export const STAT_BOXES = ["strength", "agility", "intelligence", "knowledge", "willpower", "charisma"];
+
+export function parseStats(text, names = STAT_BOXES) {
+  const boxes = {}, other = [];
+  for (const part of String(text ?? "").split(",").map(x => x.trim()).filter(Boolean)) {
+    const m = part.replace(/\.$/, "").match(/^([a-z][a-z_-]*)\s*:?\s*([+-]?\d+)$/i);
+    const name = m && m[1].toLowerCase();
+    if (name && names.includes(name) && !(name in boxes)) boxes[name] = String(Number(m[2]));
+    else other.push(part);
+  }
+  return {boxes, other: other.join(", ")};
+}
+
+export function composeStats(boxes, other, names = STAT_BOXES) {
+  const out = names.filter(n => String(boxes[n] ?? "").trim() !== "").map(n => `${n} ${Number(boxes[n])}`);
+  const rest = String(other ?? "").trim();
+  return [...out, ...(rest ? [rest] : [])].join(", ");
+}
+
 export const csv = s => String(s ?? "").split(",").map(x => x.trim()).filter(Boolean);
 
 export const fieldsFor = rel => FIELDS.filter(f => !f.only || f.only === rel);

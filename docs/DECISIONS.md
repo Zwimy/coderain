@@ -3932,3 +3932,19 @@ where the one other reading would be a coincidence of two characters with the sa
 `characters.md` can be split by hand, and a rule needing the owner's yes would replace the automatic join.
 
 Tests: `tests/two_names_test.py`.
+
+
+## D-084: One character editor, for the library and for worlds (2026-11-29, D-056 item 19)
+
+**Why.** Two editors held the same people in two shapes. The library's had no wants, motivation, strengths or other author fields, and its traits were a
+line of text; a world's had no stat boxes. A character moved between them lost or moved things.
+
+**What.** The world's editor edits both. A library character is handed to it as its piece form (`entry_from_character(..., for_editor=True)`: the
+description exactly, empty included) and saved back through `/api/characters/from-entry` with its id. Traits are the trait chips in both places (a
+world copy now carries them as a `traits:` header line instead of "Traits: ..." at the end of the text; pieces written the old way still read). The six
+stat boxes show the `stats:` line and rewrite it only when one is changed, so an untouched line is saved as it was. "Other stats" appears only for a
+world's character, because the library keeps the six.
+
+**What would change this.** A library that should keep other stats: then the profile stores them and the field appears there too.
+
+Tests: `character_editor_test.py`, `pieceform_test.py` 6-7, browser cases 48 (moved to the one editor) and 53.

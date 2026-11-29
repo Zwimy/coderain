@@ -9,11 +9,13 @@ from fastapi.responses import FileResponse
 from coderain import defaults as cr_defaults
 from coderain import templates
 from coderain.profiles import STAT_NAMES
+from coderain.profiles import entry_from_character
 
 from .core import _EXPORT_DIR
 from .core import _exclusive
 from .core import characters
 from .core import lib
+from .pieces import _entry_dict
 
 router = APIRouter()
 
@@ -104,7 +106,9 @@ def export_defaults():
 # ---------- characters ----------
 @router.get("/api/characters")
 def list_characters():
-    return {"characters": characters.list(), "stats": STAT_NAMES}
+    # Each with its `entry` form, which the character editor reads (the same editor a world's characters use, D-084).
+    return {"characters": [{**c, "entry": _entry_dict(entry_from_character(c, for_editor=True))} for c in characters.list()],
+            "stats": STAT_NAMES}
 
 
 @router.post("/api/characters")

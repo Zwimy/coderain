@@ -16,12 +16,17 @@ runtime dependency.
  4) unmanaged attributes (a character's extra header lines) are carried and an AI result may replace them
  5) the editor's HTML has an element for every field in the table, the Undo AI button exists, and collect, fill and the
     Characters screen use the shared table and labels
+ 6) the stat boxes read a `stats:` line in either spelling, keep a stat they have no box for, and write the line back
+    without inventing stats that were not there
+ 7) there is one character editor (D-084): the Characters screen opens the same one, saving to the character library
 """
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +60,11 @@ out.noentry = pf.mergeFill(cur, null);
 out.nulls = pf.mergeFill(cur, {title: null, importance: "lots", aliases: "no", body: undefined,
                                attrs: {wants: null, group: undefined, traits: ["x", "y"], chance: 7}});
 out.csv = [pf.csv("a, b,, c "), pf.csv(""), pf.csv(undefined)];
+out.parsed = pf.parseStats("Strength 3, agility: 2, luck 4, willpower -1., strength 9, knows things");
+out.composed = pf.composeStats(out.parsed.boxes, out.parsed.other);
+out.partial = pf.composeStats({strength: "", agility: "0"}, "  ");
+out.nothing = [pf.composeStats(pf.parseStats("").boxes, pf.parseStats("").other), pf.parseStats(undefined)];
+out.boxes = pf.STAT_BOXES;
 console.log(JSON.stringify(out));
 """ % json.dumps((JS / "pieceform.js").as_uri())
 
@@ -130,6 +140,32 @@ def test_the_form_uses_the_table():
     print("5. the form has an element for every field in the table, Undo AI exists, and seed and improve both use the merge")
 
 
-for fn in (test_table, test_merge_is_lossless, test_edges, test_unmanaged_are_carried, test_the_form_uses_the_table):
+def test_stat_boxes():
+    os.environ.setdefault("CODERAIN_HOME", tempfile.mkdtemp(prefix="cr-pieceform-"))     # before importing coderain
+    sys.path.insert(0, str(ROOT))
+    from coderain.profiles import STAT_NAMES
+    assert o["boxes"] == STAT_NAMES, "the editor's stat boxes and the server's stat names differ"
+    assert o["parsed"] == {"boxes": {"strength": "3", "agility": "2", "willpower": "-1"},
+                           "other": "luck 4, strength 9, knows things"}, o["parsed"]
+    assert o["composed"] == "strength 3, agility 2, willpower -1, luck 4, strength 9, knows things", o["composed"]
+    assert o["partial"] == "agility 0", o["partial"]
+    assert o["nothing"] == ["", {"boxes": {}, "other": ""}], o["nothing"]
+    print("6. the stat boxes read both spellings, keep what has no box, and add nothing")
+
+
+def test_one_character_editor():
+    chars = (JS / "characters.js").read_text(encoding="utf-8")
+    builder = (JS / "builder.js").read_text(encoding="utf-8")
+    assert "charModal" not in chars and "ch-save" not in chars, "the second character editor is back"
+    assert 'pieceModal("", "characters.md", c ? c.entry : null, characterLib(c))' in chars
+    assert '"/api/characters/from-entry"' in chars and "id: (c && c.id) || \"\"" in chars
+    assert "lib.save ? lib.save(entry)" in builder and "lib.remove ? lib.remove()" in builder
+    applied = builder.split("const apply = entry => {", 1)[1].split("\n  };", 1)[0]
+    assert "showStats();" in applied, "an applied entry does not redraw the stat boxes"
+    print("7. one character editor, which the Characters screen uses to save into the character library")
+
+
+for fn in (test_table, test_merge_is_lossless, test_edges, test_unmanaged_are_carried, test_the_form_uses_the_table,
+           test_stat_boxes, test_one_character_editor):
     fn()
 print("\nPIECEFORM TESTS PASSED")

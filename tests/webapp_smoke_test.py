@@ -2431,24 +2431,26 @@ with sync_playwright() as p:
         failures.append(f"a double click on Save piece sent {sent} requests, not one")
     if sorted(full48()) != ["mara", "vesper"] or "There is already" in page.evaluate(toast_js):
         failures.append(f"a double click on Save made a second request that was refused or doubled: {sorted(full48())} {page.evaluate(toast_js)!r}")
-    # the character sheet in the library
+    # the character sheet in the library: since D-084 it opens the same editor as a world's characters (#p-*), which saves
+    # through /api/characters/from-entry. The two promises are the same: a blank name says so and saves nothing, a double click
+    # saves once.
     page.evaluate("location.hash = '#characters'")
     page.wait_for_selector("#new-piece", timeout=8000)
     page.click("#new-piece")
-    page.wait_for_selector("#ch-name", timeout=4000)
+    page.wait_for_selector("#p-title", timeout=4000)
     n_chars = len(c.get("/api/characters").json()["characters"])
     page.evaluate(clear_toast_js)
-    page.click("#ch-save")
+    page.click("#p-save")
     try:
         page.wait_for_function("(document.querySelector('#toast') || {}).textContent.includes('needs a name')", timeout=4000)
     except Exception:  # noqa: BLE001
         failures.append(f"a character with no name said nothing: toast={page.evaluate(toast_js)!r}")
-    if len(c.get("/api/characters").json()["characters"]) != n_chars or not page.locator("#ch-name").is_visible():
+    if len(c.get("/api/characters").json()["characters"]) != n_chars or not page.locator("#p-title").is_visible():
         failures.append("a nameless character was saved, or its dialog closed")
-    page.fill("#ch-name", "Dbl Click")
-    page.evaluate(slow_post_js, r"^/api/characters$")
-    page.dblclick("#ch-save")
-    page.wait_for_selector("#ch-name", state="hidden", timeout=8000)
+    page.fill("#p-title", "Dbl Click")
+    page.evaluate(slow_post_js, r"/api/characters/from-entry$")
+    page.dblclick("#p-save")
+    page.wait_for_selector("#p-title", state="hidden", timeout=8000)
     page.wait_for_timeout(1200)                                              # a second request, if it was sent, has landed by now
     sent = page.evaluate("window.__slowCalls")
     page.evaluate("() => { window.fetch = window.__realFetch; }")
@@ -2636,6 +2638,45 @@ with sync_playwright() as p:
     close_modal()
     print("52) the lore web draws every entry and connection, adds and removes ties in the Markdown, asks first, fits a phone, and opens from "
           "the world builder")
+
+    # 53) One character editor (D-084): a library character opens in the editor a world's characters use, its stats in boxes; a
+    #     change saves into the same character; "Other stats" is offered only where it can be kept (a world, not the library);
+    #     a new library character starts playable, and a blank name is refused with the dialog still open.
+    c.post("/api/characters", json={"name": "Ilya Quen", "kind": "npc", "description": "A broker.", "traits": "patient",
+                                    "stats": {"knowledge": 4}, "extra": {"personality": "careful"}})
+    page.evaluate("location.hash = '#characters'")
+    page.wait_for_selector(".card[data-id] [data-act=edit]", timeout=8000)
+    page.click(".card[data-id]:has-text('Ilya Quen') [data-act=edit]")
+    page.wait_for_selector("#p-save", timeout=4000)
+    boxes = page.evaluate("[...document.querySelectorAll('#modal-card input[data-stat]')].map(e => e.dataset.stat + '=' + e.value)")
+    if page.input_value("#p-title") != "Ilya Quen" or "knowledge=4" not in boxes or page.input_value("#p-personality") != "careful" \
+            or page.input_value("#p-body") != "A broker." or page.is_visible("#p-stats-other"):
+        failures.append(f"the library character did not open in the one editor: {page.input_value('#p-title')!r} {boxes}")
+    page.fill("#modal-card input[data-stat=agility]", "6")
+    page.click("#p-save")
+    page.wait_for_function("!document.querySelector('#p-save') || !document.querySelector('#p-save').offsetParent", timeout=6000)
+    got = [x for x in c.get("/api/characters").json()["characters"] if x["name"] == "Ilya Quen"]
+    if len(got) != 1 or got[0]["stats"]["agility"] != 6 or got[0]["stats"]["knowledge"] != 4 or got[0]["traits"] != "patient" \
+            or got[0]["kind"] != "npc" or got[0]["extra"].get("personality") != "careful":
+        failures.append(f"saving the library character lost or duplicated something: {got}")
+    before_count = len(c.get("/api/characters").json()["characters"])
+    page.click("#new-piece")
+    page.wait_for_selector("#p-save", timeout=4000)
+    fresh = (page.is_checked("#p-playable"), page.input_value("#p-imp"), page.is_visible("#p-delete"))
+    page.click("#p-save")
+    page.wait_for_timeout(600)
+    if fresh != (True, "4", False) or not page.is_visible("#p-title") or len(c.get("/api/characters").json()["characters"]) != before_count:
+        failures.append(f"a new library character: playable, importance, delete = {fresh}, or a blank name was saved")
+    close_modal()
+    page.evaluate("location.hash = '#world/the-veil'")
+    page.wait_for_selector("[data-newpiece='characters.md']", timeout=8000)
+    page.click("[data-newpiece='characters.md']")
+    page.wait_for_selector("#p-stats-other", timeout=4000)
+    if not page.is_visible("#p-stats-other") or page.is_checked("#p-playable"):
+        failures.append("a world's new character: other stats hidden, or already marked playable")
+    close_modal()
+    print("53) one character editor: a library character edits in it with stat boxes, saving into the same character; other stats only "
+          "where they are kept; a new one starts playable; a blank name is refused")
 
     browser.close()
 

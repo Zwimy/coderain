@@ -315,6 +315,8 @@ button.evt.fold:hover { border-color: var(--accent); background: var(--panel2); 
 .setting-panel { background: var(--panel); border: 1px solid var(--line);
                  border-radius: 10px; padding: 18px; margin-top: 12px; }
 .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat-set { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px 10px; margin: 10px 0; min-width: 0; }
+.stat-set legend { padding: 0 4px; font-size: 12px; text-transform: uppercase; color: var(--dim); }
 .savebar { margin-top: 20px; display: flex; gap: 10px; align-items: center; }
 /* Settings is a long page and its one Save sat at the very bottom: it stays in view */
 .page > .savebar {

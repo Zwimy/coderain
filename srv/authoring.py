@@ -195,9 +195,18 @@ def scenario_insert_character(slug: str, body: dict):
 
 @router.post("/api/characters/from-entry")
 def character_save_entry(body: dict):
-    """Save a scenario piece back into the character library."""
-    entry = _entry_from_dict(body.get("entry") or {})
-    return characters.save(character_from_entry(entry))
+    """Save a character piece into the library: a new one (from a world), or, with `id`, the library character the editor
+    opened."""
+    raw = body.get("entry") if isinstance(body, dict) else None
+    if not str((raw or {}).get("title") or "").strip():
+        raise HTTPException(400, "A character needs a name.")
+    char = character_from_entry(_entry_from_dict(raw))
+    cid = str(body.get("id") or "").strip()
+    if cid:
+        if characters.get(cid) is None:
+            raise HTTPException(404, "no such character")
+        char["id"] = cid
+    return characters.save(char)
 
 
 def _mirror_scenario_to_library(slug: str) -> dict:

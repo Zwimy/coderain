@@ -208,19 +208,21 @@ class PieceLibrary:
 
 # Entry attrs the character shape manages explicitly — everything else rides
 # in the profile's `extra` dict (lossless round-trip).
-_CHAR_MANAGED_ATTRS = {"stats", "skills", "playable"}
+_CHAR_MANAGED_ATTRS = {"stats", "skills", "playable", "traits"}
 
 
-def entry_from_character(char: dict) -> Entry:
-    """A library character as a characters.md piece (for dropping it into a
-    scenario). Playable sheets carry `playable: true` so the new-story dialog
-    offers them for that world; NPCs land as plain cast."""
+def entry_from_character(char: dict, for_editor: bool = False) -> Entry:
+    """A library character as a characters.md piece: for dropping it into a
+    scenario, and for the one character editor the app has (D-084). Playable
+    sheets carry `playable: true` so the new-story dialog offers them for that
+    world; NPCs land as plain cast. The editor gets the description as it is,
+    empty included, so saving it back does not invent one."""
     from .templates import slugify
     clean = _clean_character(char)
-    body = clean["description"] or f"{clean['name']}."
-    if clean["traits"]:
-        body += f"\n\nTraits: {clean['traits']}"
+    body = clean["description"] if for_editor else (clean["description"] or f"{clean['name']}.")
     attrs: dict[str, str] = dict(clean["extra"])
+    if clean["traits"]:
+        attrs["traits"] = clean["traits"]       # the editor's trait chips, as on a world piece
     attrs["stats"] = ", ".join(f"{k} {v}"
                                for k, v in clean["stats"].items())
     if clean["skills"]:
@@ -239,9 +241,11 @@ def character_from_entry(e: Entry) -> dict:
     CharacterProfiles.save assigns one)."""
     body = e.body.strip()
     traits = ""
-    if "\nTraits: " in "\n" + body:
+    if "\nTraits: " in "\n" + body:             # a piece written before D-084 kept its traits at the end of the text
         body, _, traits = body.rpartition("\nTraits: ")
         body = body.strip()
+    said = [t.strip() for t in (str(e.attrs.get("traits", "")) + "," + traits).split(",") if t.strip()]
+    traits = ", ".join(dict.fromkeys(said))
     playable = str(e.attrs.get("playable", "")).strip().lower() in \
         ("true", "yes", "1", "on")
     return _clean_character({
