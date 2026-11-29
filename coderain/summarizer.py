@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import re
 
+from . import charmemory
+from .config import facts_switch
 from .llm import emit_json_ex
 from .llm import stage as llm_stage
 from .memory import (ENTITY_FILES, Entry, KIND_FILE, MemoryStore, _attr_true, name_key,
@@ -65,6 +67,25 @@ chapter early.
 "time" is optional — include it only if in-world time moved forward. "relationships"
 only applies to characters. Only promote genuinely durable, story-relevant facts.
 """
+
+# What the characters will remember (D-087), asked for in the same call when memory.character_memories is on, so remembering
+# costs no extra model call. Code checks every one (charmemory.collect).
+_MEMORY_FIELD = """\
+  "memories": [
+    {"who": "slug of the character who will remember it",
+     "with": "slug of the other person, or player, or empty",
+     "kind": "hurt|betrayed|helped|loved|promised|lost|happened", "weight": 1-5,
+     "what": "one short sentence saying who did what to whom, using names"}
+  ],
+"""
+_MEMORY_RULE = """\
+"memories" lists only things in THESE TURNS that a character will carry with them afterwards: being hurt, betrayed, helped or
+saved, shown love or care, a promise made to them or broken, a loss, or something else of that weight that happened to them,
+including what the player did to them or for them. Not ordinary talk. At most 8, and none for the player.
+"""
+_GOAL_KEY = '  "chapter_goal_met": false\n'
+assert _GOAL_KEY in SCENE_INSTRUCTION
+SCENE_INSTRUCTION_MEMORIES = SCENE_INSTRUCTION.replace(_GOAL_KEY, _MEMORY_FIELD + _GOAL_KEY) + _MEMORY_RULE
 
 ARC_INSTRUCTION = """\
 Update the long-term ARC synopsis by folding in the older SCENE summaries below.
@@ -178,6 +199,11 @@ class Summarizer:
         self.snapshot_keep = max(1, int(m.get("snapshot_keep", 5)))
         self.long_after = int(m.get("long_fold_after", 8))
         self.long_size = max(1, int(m.get("long_fold_size", 4)))
+        # Characters remember what happens to them (D-087): on unless the config says otherwise.
+        self.remember = facts_switch(m, "character_memories")
+
+    def scene_instruction(self) -> str:
+        return SCENE_INSTRUCTION_MEMORIES if self.remember else SCENE_INSTRUCTION
 
     # --- LLM call: thinking ON, JSON out, one retry ---
     def _emit_json(self, instruction: str, payload: str, llm=None) -> dict | None:
@@ -500,6 +526,21 @@ class Summarizer:
                 events.append(f"memory: resolved [[thread:{slug}]]")
         return events
 
+    def _apply_memories(self, obj: dict, turns: list[dict], start_turn: int) -> list[str]:
+        """What the characters will remember of these turns (D-087). The model proposes; charmemory.collect checks every one."""
+        if not obj.get("memories"):
+            return []
+        characters = self.store.entries("characters.md")
+        said = "\n".join(str(t.get("text", "")) for t in turns)
+        found, why = charmemory.collect(obj.get("memories"), characters, self._player_slugs(), said, start_turn,
+                                        start_turn + len(turns) - 1)
+        added, more = charmemory.add(self.store, found, characters)
+        if why or more:
+            self.store.log_degraded("memories", ("dropped: " + "; ".join(why + more))[:400])
+        titles = {e.slug: e.title for e in characters}
+        return [f"memory: {titles.get(slug, slug)} will remember {n} new thing{'s' if n != 1 else ''}"
+                for slug, n in added.items()]
+
     def _apply_time(self, obj: dict) -> list[str]:
         t = obj.get("time")
         if not isinstance(t, dict):
@@ -621,7 +662,7 @@ class Summarizer:
     def _fold_scene(self, turns: list[dict], scene_no: int,
                     start_turn: int) -> list[str]:
         payload, chapter_hint = self._scene_request(turns)
-        obj = self._emit_json(SCENE_INSTRUCTION, payload)
+        obj = self._emit_json(self.scene_instruction(), payload)
         return self._apply_scene(obj, turns, scene_no, start_turn, chapter_hint)
 
     def _scene_request(self, turns: list[dict]) -> tuple[str, str]:
@@ -644,6 +685,8 @@ class Summarizer:
             summary = str(obj.get("scene_summary", "")).strip()[:BODY_LIMIT]
             shorthand = str(obj.get("timeline", "")).strip()
             events += self._apply_promotions(obj)
+            if self.remember:                # after the promotions, so someone first met in these turns can remember them
+                events += self._apply_memories(obj, turns, start_turn)
             events += self._apply_time(obj)  # update clock before stamping the scene
         if not summary:
             # A stubbed scene is memory permanently lost for those turns: the
@@ -955,7 +998,7 @@ class Summarizer:
 
     def ask(self, step: dict, llm=None) -> dict | None:
         """The step's model call. It writes nothing but a health line when it fails."""
-        instruction = SCENE_INSTRUCTION if step["kind"] == "scene" else ARC_INSTRUCTION
+        instruction = self.scene_instruction() if step["kind"] == "scene" else ARC_INSTRUCTION
         if llm is None:
             return self._emit_json(instruction, step["payload"])
         return self._emit_json(instruction, step["payload"], llm=llm)

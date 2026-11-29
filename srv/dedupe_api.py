@@ -24,6 +24,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 
+from coderain import charmemory
 from coderain.dedupe import BACKUP_DIR, apply_merges, explicit_group, plan_for_store, similar_names, _player_names
 from coderain.memory import ENTITY_FILES
 
@@ -89,9 +90,11 @@ def duplicates_restore(slug: str, body: dict):
     src = Path(store.dir) / BACKUP_DIR / stamp
     if not src.is_dir():
         raise HTTPException(404, f"no such backup: {stamp}")
-    files = [p for p in sorted(src.iterdir()) if p.is_file() and p.name in ENTITY_FILES]
+    files = [p.name for p in sorted(src.iterdir()) if p.is_file() and p.name in ENTITY_FILES]
     if not files:
         raise HTTPException(400, "that backup holds no registry to put back")
+    if (src / charmemory.FILE).is_file():              # the memories a merge moved go back with the characters
+        files.append(charmemory.FILE)
     with _exclusive():
         # back up what is there NOW first, so the restore itself can be undone
         now = time.strftime("%Y%m%d-%H%M%S")
@@ -101,8 +104,10 @@ def duplicates_restore(slug: str, body: dict):
                 break
             before = Path(store.dir) / BACKUP_DIR / f"{now}-{n}"
         before.mkdir(parents=True, exist_ok=False)
-        for p in files:
-            if (Path(store.dir) / p.name).exists():
-                shutil.copy2(Path(store.dir) / p.name, before / p.name)
-            shutil.copy2(p, Path(store.dir) / p.name)
-    return {"restored": [p.name for p in files], "backed_up_as": before.name, **_view(store)}
+        for rel in files:
+            (before / rel).parent.mkdir(parents=True, exist_ok=True)
+            if (Path(store.dir) / rel).exists():
+                shutil.copy2(Path(store.dir) / rel, before / rel)
+            (Path(store.dir) / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src / rel, Path(store.dir) / rel)
+    return {"restored": files, "backed_up_as": before.name, **_view(store)}

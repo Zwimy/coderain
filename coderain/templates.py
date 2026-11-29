@@ -67,6 +67,12 @@ narrator's system prompt every turn. Edit freely.
   `goals:` line pull them even when the player never raises it. Show all of it in
   what the character does.
 
+## What characters remember
+- When the context lists what a character remembers, those things happened to them. Let them shape how that character feels
+  about others and acts toward them: kindness warms them, harm leaves distrust or fear, debts and promises weigh on them,
+  losses stay with them. Show it in what they do; they do not recite their memories. Where a memory and an older note about
+  a relationship disagree, go by the memory.
+
 ## Content boundaries
 - (Set any tone or content limits here.)
 """
@@ -512,6 +518,11 @@ FILE_SKELETONS = {
         "Out-of-band conversations with companions — never part of the "
         "transcript; the story only sees a short recent digest.\n"
     ),
+    "memory/character-memories.md": (
+        "# What characters remember\n\n"
+        "One section per character, one line per memory. A line that starts with a [T..] tag was collected from those turns, "
+        "and goes if you branch or undo past them. A line you write without a tag is yours: it is always kept.\n"
+    ),
     "events.md": (
         "# Scenario event rules\n\n"
         "\"When X, then Y\" rules the Logic Agent enforces (the Writer never "
@@ -553,7 +564,7 @@ SCENARIO_FILES = [
 # Play state: created fresh per save (never authored).
 PLAY_FILES = ["transcript.md", "memory/scenes.md", "memory/arc.md",
               "memory/timeline.md", "memory/facts.md",
-              "memory/companion-chat.md", "custom-instructions.md"]
+              "memory/companion-chat.md", "memory/character-memories.md", "custom-instructions.md"]
 
 DEFAULT_PREMISE = (
     "A rain-soaked frontier town on the edge of a haunted forest. Grim, grounded "
@@ -614,7 +625,7 @@ def initial_state(rpg_cfg: dict | None = None) -> dict:
 # Bump whenever any master's default text changes, and append the OUTGOING hash of
 # each changed file to `_SHIPPED_RULE_HASHES` below. The version is informational
 # (stored in the ledger for diagnostics); correctness is driven by the hashes.
-RULES_VERSION = 11
+RULES_VERSION = 12
 
 # Every default rule text we have ever SHIPPED, per file (current defaults are added
 # automatically). On an app update, an on-disk master whose content hashes to one of
@@ -629,7 +640,9 @@ _SHIPPED_RULE_HASHES: dict[str, set[str]] = {
         "8441c4181750f92cf991a0e6dc89ea5eddc7e36e4ed66271c57b08f0450c1a43",
         # v10 superseded in v11 (the "Character traits" rule: the author's strengths, weaknesses,
         # personality and goals).
-        "49e91649711565815764fb938fa2241c3c194c9dfb6535f6499ee7b068792831"},
+        "49e91649711565815764fb938fa2241c3c194c9dfb6535f6499ee7b068792831",
+        # v11 superseded in v12 (the "What characters remember" rule, D-087).
+        "d665fb100f8481399da5eb7d394e642eedc68b7c51e502f373b1f53014716765"},
     # v1 superseded in v2 (character facets + skill-check `skill` field);
     # v2 superseded in v3 (stats: baselines in Markdown + NPC `actor` checks).
     # memory-rules: v5 added lorebook attrs + facts + episode metadata; v6 added

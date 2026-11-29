@@ -193,7 +193,7 @@ def test_the_api():
 
 def test_the_rules():
     """7."""
-    assert "## Character traits" in templates.default_rule("writer-rules.md") and templates.RULES_VERSION == 11
+    assert "## Character traits" in templates.default_rule("writer-rules.md") and templates.RULES_VERSION >= 11   # 12: D-087
     old = "49e91649711565815764fb938fa2241c3c194c9dfb6535f6499ee7b068792831"
     assert old in templates._SHIPPED_RULE_HASHES["writer-rules.md"], "an install on the v10 default would not be upgraded"
     assert "strengths:" in templates.default_rule("writer-rules.md") and "goals:" in templates.default_rule("writer-rules.md")

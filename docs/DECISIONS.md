@@ -40,6 +40,10 @@ measured on another (D-081).
 - The status block's label reached the reader in most small-model replies for months; no probe read the shown text (D-080).
 - The model check now asks every model for the block, the memory summary, the chapter plan and the planning step (D-079, D-081).
 
+**Characters forget what happened to them, or how someone treated them**
+- Folds keep status, goals and ties, but a tie's note never changes (D-059) and events fade into the synopsis. Per-character memories, checked
+  by code, shown to the writer beside the cards in play; not measured on a model yet (D-087).
+
 **One person ends up as two entries**
 - A fold writing a second slug for someone on file: one name is one entry (D-029). Duplicates already made: merged on request, with
   an undo (D-030, D-038, D-065). Another entry's name is never an alias (D-039).
@@ -3976,3 +3980,39 @@ reply's token budget, in single-brain, the memory-tool path and the quad Writer.
 **Known limit.** A length cap did not stop a looping small model in D-070; this is about how long a healthy story's replies are.
 
 Tests: `story_length_test.py`, browser case 54.
+
+
+## D-087: Characters remember what happens to them (2026-11-29, the owner's request)
+
+**Asked.** "I also want characters to have their cards adjust as the story goes on, so they remember who hurt them, loved them, what happened to them
+etc." A fold already keeps a card's status, goal and ties up to date, but events lived only in scene summaries, which fold into a short synopsis.
+
+**What.** The scene fold also returns `memories`: who will remember it, the other person (or the player), a kind (hurt, betrayed, helped, loved,
+promised, lost, happened), a weight 1 to 5, and one sentence. It is the same call, so remembering costs no extra one. Code checks every item
+(`charmemory.collect`): the one who remembers is exactly one character on file (a first name works only when one character has it) and is named in
+those turns; so is the other person when it is a character, since an unnamed one is the usual sign of a wrong name; the text is one line of at most
+200 characters; 8 per fold (the weightiest); near-copies are skipped; 40 per character, the least weighty and oldest collected line going first.
+Refusals are in the health log. The player's own are not kept.
+
+**Where, and why not in the card.** `memory/character-memories.md`, a section per character, shown and edited on the card in a story's editor and in
+the Memory window. Not in the card's text: a fold hands the card to the model and keeps what it writes back (D-058 measured what a model drops),
+and a card's text also triggers other lore and is read for looks. A line the app collected carries its turns ("[T7-12]"); a line without that tag is
+the author's, never dropped. Branch and undo drop collected lines past the fold pointer, so they are collected again when those turns fold again.
+Merging duplicates moves them (backed up only when the merge changes them); renaming or deleting a character moves or removes them.
+
+**What the writer gets.** For the characters whose cards are in play (not hidden ones), up to 6 each, the weightiest and the newest in order, in a
+section of their own at ordinary priority, so memories cannot push a pinned card out. A companion's private chat gets them too. The writer rules
+(version 12) say to let them shape behaviour, not recite them, and that a memory outweighs an older relationship note: ties are first write wins
+(D-059), so without this a betrayal could never change how a "friend" acts.
+
+**On by default** (`memory.character_memories`, the Settings switch), because the owner asked for the behaviour.
+
+**Not measured on a model yet:** the owner asked for everything to be built before more tests. To check when they run: how many proposed memories
+are right (who did what to whom, the direction most of all, which a small model has flipped before, D-058); whether the longer fold request costs
+scene summaries or promotions anything (`soak check`); whether the writer acts on a memory. Known limits: the name check cannot catch two named
+characters swapped; a memory arrives only when its turns fold (until then they are in the recent turns the writer reads); a story already under way
+collects only from new folds until the background sweep reads older ones.
+
+**What would change it.** A measurement showing mostly wrong memories from the fold: ask about one character at a time, or ship the switch off.
+
+Tests: `character_memories_test.py`, browser case 55.

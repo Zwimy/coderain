@@ -340,6 +340,7 @@ def get_settings():
             # the engine reads these two as on only for a real true (D-059, D-063), so that is what the switches show
             "follow_links": facts_switch(core._cfg.memory, "follow_links"),
             "tail_ties": facts_switch(core._cfg.memory, "tail_ties"),
+            "character_memories": facts_switch(core._cfg.memory, "character_memories"),
             "story_search": core._cfg.memory.get("story_search") is True,
             "background_folds": core._cfg.memory.get("background_folds") is True,
             "short_term_turns": core._cfg.memory.get("short_term_turns", 12),
@@ -445,7 +446,7 @@ def put_settings(body: dict):
     mem = body.get("memory") or {}
     if mem:
         raw.setdefault("memory", {})
-        for key in ("follow_links", "tail_ties", "story_search", "background_folds"):
+        for key in ("follow_links", "tail_ties", "story_search", "background_folds", "character_memories"):
             if key in mem:
                 raw["memory"][key] = mem[key] is True
         for key, lo, hi in (("short_term_turns", 2, 200),

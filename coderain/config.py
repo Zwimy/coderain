@@ -275,8 +275,9 @@ def history_block(config) -> int:
 
 
 def facts_switch(memory: dict | None, key: str) -> bool:
-    """`memory.follow_links` and `memory.tail_ties`: on unless the config says otherwise (D-078). A key that IS written is on only
-    for a real true, so a hand-typed "false" or 0 never turns one on. The engine and the Settings page both ask here."""
+    """`memory.follow_links`, `memory.tail_ties` (D-078) and `memory.character_memories` (D-087): on unless the config says
+    otherwise. A key that IS written is on only for a real true, so a hand-typed "false" or 0 never turns one on. The engine,
+    the folds and the Settings page all ask here."""
     return (memory or {}).get(key, True) is True
 
 

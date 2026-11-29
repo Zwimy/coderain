@@ -259,7 +259,7 @@ EDITABLE_FILES = [
     "player.md", "characters.md", "locations.md", "factions.md", "items.md",
     "canon-events.md", "threads.md", "events.md", "custom-instructions.md",
     "memory/scenes.md", "memory/arc.md", "memory/timeline.md",
-    "memory/facts.md", "memory/companion-chat.md",
+    "memory/facts.md", "memory/character-memories.md", "memory/companion-chat.md",
     "transcript.md", "state.json",
 ]
 
@@ -827,6 +827,7 @@ class _Assembly:
     follow_links: bool = False      # follow holders and ties from what activated (settings: memory.follow_links)
     followed: set = field(default_factory=set)   # slugs the follow pass rendered, so later stages do not repeat them
     web: list | None = None                      # the lore web's edges this turn (D-074), built when first needed
+    memories: bool = True           # what the characters in play remember (D-087; settings: memory.character_memories)
     layout: str = "legacy"          # "cache" orders the sections by stability and sets the per-turn ones aside in `volatile` (D-072)
     volatile: str = ""              # the per-turn sections (the clock and location, clock or random macros), expanded; "" in the legacy layout
 
@@ -1702,6 +1703,7 @@ class MemoryStore:
         undo/retry must too."""
         uncovered = _filter_folds_after(self, len(self.turns()))
         _reconcile_fold_state(self, uncovered)
+        _forget_unfolded_memories(self)
 
     def truncate_event_log(self, max_turn: int) -> None:
         """Drop records logged past the transcript's current end. Undo/retry
@@ -2082,14 +2084,15 @@ class MemoryStore:
     def assemble_parts(self, history: list[dict], player_input: str,
                        scenes_tail: int = 4, budget_tokens: int = 8000,
                        retriever=None, follow_links: bool = False,
-                       layout: str = "legacy", earlier: str = "") -> tuple[list[dict], str]:
+                       layout: str = "legacy", earlier: str = "",
+                       memories: bool = True) -> tuple[list[dict], str]:
         """`assemble`, and the per-turn text the cache layout (D-072) sets aside: (messages, volatile). In the legacy layout `volatile` is
         always "". The caller puts it in a system message just before the player's action. `earlier` is the story search's passages
         (D-075), already written as lines."""
         a = _Assembly(history=history, player_input=player_input,
                       scenes_tail=scenes_tail, budget_tokens=budget_tokens,
                       retriever=retriever, idx=self.index(),
-                      follow_links=bool(follow_links),
+                      follow_links=bool(follow_links), memories=bool(memories),
                       layout="cache" if layout == "cache" else "legacy")
         self._gather_sections(a)
         self._activate_lore(a)
@@ -2371,6 +2374,14 @@ class MemoryStore:
                 if rest:
                     sections.append((2, label + (" (more)" if always else ""),
                                      "\n\n".join(e.render() for e in rest)))
+        if a.memories and picked.get("characters.md"):
+            # What the people in play remember (D-087), in a section of its own: the same text inside a card would push a
+            # pinned card out of a tight budget. Weightiest card first, as picked. A hidden character's are left out: they
+            # have not been revealed, and a memory would give them away.
+            from . import charmemory
+            remembered = charmemory.section(self, picked["characters.md"])
+            if remembered:
+                sections.append((2, charmemory.SECTION_TITLE, remembered))
         if hidden_hits:
             # Hidden entries are diverted here BEFORE the pinned/critical split
             # above, so the "always in context" contract has to be honoured again
@@ -3088,6 +3099,7 @@ class SaveLibrary:
         # future-counting .fold_state.json would leave turns never folded.
         uncovered = _filter_folds_after(dst_store, turn_n)
         _reconcile_fold_state(dst_store, uncovered)
+        _forget_unfolded_memories(dst_store)
         return dst_slug, warnings
 
     def duplicate(self, slug: str, new_title: str | None = None) -> str:
@@ -3332,6 +3344,18 @@ def _reconcile_fold_state(store: MemoryStore,
         prior = 0
     st["folded_scenes"] = max(0, min(prior, len(scenes)))
     store.write_state(st)
+
+
+def _forget_unfolded_memories(store: MemoryStore) -> None:
+    """Characters' memories come only from folds, so one from turns no fold covers any more (a branch, an undo past a fold) goes,
+    and is collected again when those turns fold again (D-087). By the fold pointer, not the branch point: a restored older
+    snapshot may fold turns again that a copied memory file already covered."""
+    from . import charmemory
+    try:
+        folded = int(store.state().get("folded_turns", 0) or 0)
+    except (TypeError, ValueError):
+        folded = 0
+    charmemory.forget_after(store, folded)
 
 
 def _sync_player_stats(store: MemoryStore) -> None:

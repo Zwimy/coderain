@@ -15,6 +15,7 @@ export function wireMemory({slug, resync}) {
       "memory/scenes.md": "Scene summaries", "memory/arc.md": "Story so far",
       "memory/timeline.md": "Timeline", "memory/facts.md": "Facts",
       "memory/companion-chat.md": "Companion chats",
+      "memory/character-memories.md": "What characters remember",
       "transcript.md": "Transcript (raw)", "state.json": "World state + sheet",
       "writer-rules.md": "Writer rules", "memory-rules.md": "Memory rules",
       "rpg-rules.md": "RPG rules", "custom-instructions.md": "Custom instructions",

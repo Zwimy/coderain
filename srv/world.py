@@ -7,6 +7,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
+from coderain import charmemory
 from coderain import fate
 from coderain.memory import REPLY_LENGTHS
 from coderain.generator import _split_premise_body
@@ -40,6 +41,8 @@ def save_world_full(slug: str):
     files = _piece_files(store)
     return {
         "slug": slug,
+        # What each character remembers (D-087), as the editor shows it: one line per memory.
+        "memories": {who: [m.line() for m in sheet.memories] for who, sheet in charmemory.load(store).items()},
         "title": meta.get("title", slug),
         "description": "",
         "premise": _split_premise_body(store.read("premise.md")),
@@ -137,6 +140,17 @@ def put_fate(slug: str, body: dict):
         return fate.set_settings(store, mode, show)
 
 
+MEMORY_LINES = 200          # more than a character keeps (charmemory.PER_CHARACTER), so the editor never loses a hand-written line
+
+
+def _memory_lines(value, name: str) -> list[str] | None:
+    if value is None:
+        return None
+    if not isinstance(value, list) or len(value) > MEMORY_LINES or not all(isinstance(x, str) and len(x) <= 600 for x in value):
+        raise HTTPException(400, f"{name} must be a list of up to {MEMORY_LINES} lines of up to 600 characters")
+    return value
+
+
 @router.put("/api/saves/{slug}/world/main")
 def save_world_main(slug: str, body: dict):
     store = _save_store(slug)
@@ -162,11 +176,18 @@ def save_world_piece_put(slug: str, rel: str, body: dict):
         raise HTTPException(400, f"not a lore file of this save: {rel}")
     entry = _entry_from_dict(body.get("entry") or {})
     old = str(body.get("old_slug", "")).strip()
+    memories = _memory_lines(body.get("memories"), "memories")
+    seen = _memory_lines(body.get("memories_seen"), "memories_seen")
     with _exclusive():                           # don't race a live turn's state write
         _refuse_clash(store, rel, entry, old)
         store.upsert_entry(rel, entry)
         if old and old != entry.slug:
             store.remove_entry(rel, old)
+        if rel == "characters.md":
+            if old and old != entry.slug:
+                charmemory.move(store, old, entry.slug, entry.title)
+            if memories is not None:             # sent only when the editor's list changed
+                charmemory.replace(store, entry.slug, entry.title, memories, seen=seen)
     return {"ok": True, "slug": entry.slug}
 
 
@@ -178,6 +199,8 @@ def save_world_piece_delete(slug: str, rel: str, pslug: str):
     with _exclusive():                           # don't race a live turn's state write
         if not store.remove_entry(rel, pslug):
             raise HTTPException(404, f"no such piece: {pslug}")
+        if rel == "characters.md":
+            charmemory.remove(store, pslug)
     return {"ok": True}
 
 

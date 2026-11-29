@@ -40,6 +40,8 @@ export async function renderBuilder(slug, scope = "scenario") {
   const base = isSave ? `/api/saves/${slug}/world` : `/api/scenarios/${slug}`;
   const backHash = isSave ? `#play/${slug}` : "#library";
   const w = await api(`${base}/full`);
+  // A story's characters carry what they remember (D-087); the editor shows it on their card.
+  for (const p of w.pieces["characters.md"] || []) p.memories = (w.memories || {})[p.slug] || [];
   const field = (id, label, rows, val, ph) => `
     <div class="setting-panel">
       <div class="field-head">
@@ -428,6 +430,8 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
   const a = (piece && piece.attrs) || (newLibraryChar ? {playable: "true"} : {});
   const gone = lib ? "Worlds already using it keep their copy." : "This removes it from this world.";
   const isEvent = rel === "events.md";
+  const remembers = isChar && !lib && base.startsWith("/api/saves/");    // only a story has a history to remember
+  const seenMemories = (piece && piece.memories) || [];
   const isItem = rel === "items.md";
   const isThread = rel === "threads.md";
   const check = (id, label, on) => `
@@ -506,6 +510,11 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
       <input id="p-objectives" value="${esc(a.objectives || "")}">` : ""}
     <label>${isChar ? "Description" : "Content"}</label>
     <textarea id="p-body" rows="8">${esc(piece ? piece.body : "")}</textarea>
+    ${remembers ? `<label for="p-memories">What they remember <span class="muted">(one per line)</span></label>
+    <textarea id="p-memories" rows="6">${esc(seenMemories.join("\n"))}</textarea>
+    <p class="muted">Collected from the story as it goes: who hurt, helped or loved them, what was promised or lost, and what
+      happened to them. A line that starts with a [T..] tag came from those turns and goes if you branch or undo past them.
+      A line you write yourself is always kept.</p>` : ""}
     <details class="adv">
       <summary>Activation (advanced)</summary>
       <p class="muted">Fine control over when this entry enters context. Blank =
@@ -656,13 +665,17 @@ export function pieceModal(slug, rel, piece, lib = null, base = null, vocab = nu
       $("#p-title").focus();
       return;
     }
+    // The memories are sent only when changed, with what the form showed: one a fold added meanwhile is then kept.
+    const memories = remembers ? $("#p-memories").value.split("\n").map(s => s.trim()).filter(Boolean) : null;
+    const changed = memories && memories.join("\n") !== seenMemories.join("\n")
+      ? {memories, memories_seen: seenMemories} : {};
     // Guarded: a 409 (turn generating) used to close nothing, save nothing and
     // say nothing, losing everything typed into the form.
     const ok = await guard(() => lib
       ? (lib.save ? lib.save(entry) : api("/api/library", {method: "POST", body: {
           type: lib.type, entry, id: lib.id || ""}}))
       : api(`${base}/pieces/${rel}`, {method: "PUT", body: {
-          entry, old_slug: piece ? piece.slug : ""}}),
+          entry, old_slug: piece ? piece.slug : "", ...changed}}),
       isChar ? "Couldn't save the character" : "Couldn't save this piece");
     if (ok === undefined) return;            // keep the form open
     closeModal();

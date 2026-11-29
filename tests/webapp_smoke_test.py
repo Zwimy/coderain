@@ -2703,6 +2703,46 @@ with sync_playwright() as p:
         failures.append(f"a story's reply length: before, saved, reopened, cleared = {(first, saved, again, cleared)}")
     print("54) a story's own reply length is chosen in Play aids, kept, and cleared back to the app's setting")
 
+    # 55) What characters remember (D-087): shown and edited on a character's card in a story, not in a world or the library;
+    #     the Settings switch is on by default and saves.
+    m_slug = c.post("/api/saves", json={"title": "Memory check", "mode": "simple", "premise": "A harbour."}).json()["slug"]
+    c.put(f"/api/saves/{m_slug}/world/pieces/characters.md", json={
+        "entry": {"title": "Hollis Wren", "slug": "hollis-wren", "body": "The tavern keeper."},
+        "memories": ["Hollis fears deep water."]})
+    page.evaluate(f"location.hash = '#edit/{m_slug}'")
+    page.wait_for_selector("[data-piece='characters.md|hollis-wren']", timeout=8000)
+    page.click("[data-piece='characters.md|hollis-wren']")
+    page.wait_for_selector("#p-memories", timeout=4000)
+    shown = page.input_value("#p-memories")
+    page.fill("#p-memories", shown + "\nHollis owes Ottoline a favour.")
+    page.click("#p-save")
+    page.wait_for_function("!document.querySelector('#p-memories') || !document.querySelector('#p-memories').offsetParent",
+                           timeout=6000)
+    saved = c.get(f"/api/saves/{m_slug}/world/full").json()["memories"].get("hollis-wren")
+    if shown != "Hollis fears deep water." or saved != ["Hollis fears deep water.", "Hollis owes Ottoline a favour."]:
+        failures.append(f"a character's memories in a story: shown {shown!r}, saved {saved!r}")
+    w_slug = c.post("/api/scenarios", json={"title": "Memory world", "premise": "A town."}).json()["slug"]
+    c.put(f"/api/scenarios/{w_slug}/pieces/characters.md", json={
+        "entry": {"title": "Ottoline Pike", "slug": "ottoline-pike", "body": "The ferrywoman."}})
+    page.evaluate(f"location.hash = '#world/{w_slug}'")
+    page.wait_for_selector("[data-piece='characters.md|ottoline-pike']", timeout=8000)
+    page.click("[data-piece='characters.md|ottoline-pike']")
+    page.wait_for_selector("#p-title", timeout=4000)
+    if page.query_selector("#p-memories") is not None:
+        failures.append("a world (no story yet) offers memories")
+    page.click("#p-cancel")
+    page.evaluate("location.hash = '#settings'")
+    page.wait_for_selector("#mm-remember", timeout=8000)
+    on = page.is_checked("#mm-remember")
+    page.uncheck("#mm-remember")
+    page.click("#save-settings")
+    page.wait_for_timeout(1500)
+    off_saved = c.get("/api/settings").json()["memory"]["character_memories"]
+    c.put("/api/settings", json={"mode": "local", "memory": {"character_memories": True}})
+    if not on or off_saved is not False:
+        failures.append(f"the memories switch: on by default {on}, saved off {off_saved}")
+    print("55) a character's memories show and save on their card in a story, not in a world; the settings switch saves")
+
     browser.close()
 
 srv.should_exit = True

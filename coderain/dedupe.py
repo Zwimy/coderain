@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .memory import ENTITY_FILES, MAX_ALIASES, Entry, _LINK_RE, name_key, usable_alias
+from . import charmemory
 from .summarizer import BODY_LIMIT, _slugify
 
 BACKUP_DIR = ".dedupe-backup"
@@ -224,6 +225,12 @@ def apply_merges(store, groups: list[Group]) -> dict:
     backup.mkdir(parents=True, exist_ok=False)
     for rel in sorted({g.rel for g in groups}):
         shutil.copy2(Path(store.dir) / rel, backup / rel)
+    gone = {s for g in groups if g.rel == "characters.md" for s in g.drop}
+    if gone and charmemory.involves(store, gone):
+        # Merged characters take their memories along. Backed up only when the merge changes them: a restore must not
+        # throw away memories collected since a merge that never touched any.
+        (backup / charmemory.FILE).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(Path(store.dir) / charmemory.FILE, backup / charmemory.FILE)
     merged = dropped = 0
     for g in groups:
         entries = {e.slug: e for e in store.entries(g.rel)}
@@ -234,6 +241,8 @@ def apply_merges(store, groups: list[Group]) -> dict:
         store.upsert_entry(g.rel, merged_entry(keep, dups))
         for e in dups:
             store.remove_entry(g.rel, e.slug)
+            if g.rel == "characters.md":
+                charmemory.move(store, e.slug, keep.slug, keep.title)
             dropped += 1
         merged += 1
     return {"backup": str(backup), "merged": merged, "dropped": dropped}

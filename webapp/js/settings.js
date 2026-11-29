@@ -252,6 +252,14 @@ export async function renderSettings() {
     <div class="setting-panel">
       <h2>Memory</h2>
       <label>
+        <input type="checkbox" id="mm-remember" ${st.memory.character_memories ? "checked" : ""}>
+        Characters remember what happens to them
+      </label>
+      <p class="muted">Who hurt, betrayed, helped or loved them, what was promised, what they lost, and what else happened to them,
+        including what you did. The memory pass collects it as the story goes, and the writer is told what the characters in
+        play remember, so it shapes how they act. See and edit each character's memories under <b>Edit</b> in a story. It is on
+        unless you turn it off. It asks the memory pass for a little more, and has not been measured on a model yet.</p>
+      <label>
         <input type="checkbox" id="mm-follow" ${st.memory.follow_links ? "checked" : ""}>
         Follow connections (the lore web)
       </label>
@@ -602,6 +610,7 @@ export async function renderSettings() {
         min_similarity: $("#rt-minsim").value,
       },
       memory: {
+        character_memories: $("#mm-remember").checked,
         follow_links: $("#mm-follow").checked,
         tail_ties: $("#mm-ties").checked,
         story_search: $("#mm-search").checked,
