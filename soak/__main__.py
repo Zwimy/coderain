@@ -1,4 +1,5 @@
 """python -m soak audit SAVE_DIR [--fixture NAME] [--out DIR]
+   python -m soak looks SAVE_DIR [--out DIR]            (the looks a story itself establishes, against the canon ledger)
    python -m soak scribe --model NAME --out DIR [--provider ollama|openai|openrouter]
    python -m soak gate SAVE_DIR --fixture NAME --out DIR [--model NAME]
    python -m soak check --model NAME            (the prompts to run when you switch models, soak/check.py)
@@ -242,6 +243,11 @@ def main(argv: list[str] | None = None) -> int:
     ck.add_argument("--predict", action="append", default=[], metavar="CHECK=WORD",
                     help="what you expect, before the run: better, worse, same or not-worse. Saved before the first reply, and the "
                          "report says which held. Repeatable, e.g. keeps_quiet=not-worse (a wrong name lists the checks)")
+    lk = sub.add_parser(
+        "looks", help="the hair and eye colours a COPY of a save's story establishes, against its canon ledger (D-093)")
+    lk.add_argument("save", type=Path, help="path to a save directory (read only)")
+    lk.add_argument("--out", type=Path, default=None, help="where to write looks.json (default: the temp home); keep it "
+                    "outside the repo: it quotes the story")
     ca = sub.add_parser(
         "creation-audit", help="lint a world's files with no model (shared names, dangling links, thin sheets ...)",
         description="Reads Markdown only; never opens a store. Use --default for the shipped scenario.")
@@ -279,6 +285,21 @@ def main(argv: list[str] | None = None) -> int:
             return run_check(args, home, REPO_ROOT)
         finally:
             shutil.rmtree(home, ignore_errors=True)     # nothing in it is worth keeping: the replies are saved with the report
+    if args.cmd == "looks":
+        try:
+            home = isolated_home("soaklooks-")          # before anything imports coderain
+            slug = copy_save(args.save, home)
+        except (UnsafeHome, SourceChanged, ValueError) as exc:
+            print(f"refused: {exc}", file=sys.stderr)
+            return 3
+        from coderain.memory import Library
+        from soak.looks import run_looks, summary
+        report = run_looks(Library(home).store(slug), home / "saves" / slug, args.out or home)
+        print(summary(report))
+        print(f"report: {(args.out or home) / 'looks.json'}")
+        if args.out:
+            shutil.rmtree(home, ignore_errors=True)
+        return 0
     if args.cmd == "creation-audit":
         if not args.default and args.dir is None:
             ap.error("give a folder, or --default")

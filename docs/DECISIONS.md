@@ -33,7 +33,7 @@ measured on another (D-081).
 - The canon card did not help in its first long soak (D-029); after the fixes between (D-022 to D-041 and others), 111 of 119 named
   colours were right with it against 11 of 63 without, 1,000 turns, gemma3:4b, looks stated by the author (D-069). It also helped
   Gemma 4 E4B (D-071). It has much less to carry when the story must supply the looks (D-034). For that case, a second read about the
-  character the action names is built, off and unmeasured (D-091).
+  character the action names is built, off and unmeasured (D-091). `python -m soak looks` scores that case (D-093).
 
 **Model output the app cannot use, or shows when it should not**
 - A reader that thinks, or replies with nothing: asked not to reason; an empty reply is a failure (D-040).
@@ -4130,3 +4130,21 @@ before anything is given up. Plain JSON and Min-p are lost only as D-076 already
 which this does not use.
 
 Tests: `json_schema_test.py`; `hosted_settings_test.py` passes unchanged.
+
+
+## D-093: A scorer in the repo for the looks a story establishes itself (2026-11-29)
+
+**What was missing.** D-034 to D-036 judged the canon reader against the first colour the story itself gives each character's hair or eyes, with a
+scorer kept outside the repo; it once gave a creature's glowing eyes to a character (D-039), and nobody could re-run or check it.
+
+**What.** `python -m soak looks SAVE_DIR` reads a copy of a save. A colour is given to a character only by their possessive ("Odile's raven hair"),
+"... eyes of Corin Hale", or her/his/their after the one character the sentence names; quoted speech is left out, "its" is nobody's, comparisons
+("like green glass") are not colours, and names two characters share are not used. What cannot be given to one character is counted, never guessed.
+The first statement per character and slot is the truth, later ones agree (the same colour in another word: raven and black) or differ, and the
+save's canon ledger is compared: held and agreeing, held and differing, or not held. The report quotes each first sentence so the tool can be
+checked before its totals are believed.
+
+**Limits.** Strict on purpose, so it reads fewer looks than a person would: it undercounts what a story establishes rather than inventing one. Its
+totals compare two runs scored by it; they are not comparable with D-034 to D-036's hand-run numbers.
+
+Tests: `soak_looks_test.py`.
