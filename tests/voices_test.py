@@ -61,6 +61,7 @@ def test_who_said_it():
             ('"No," Hollis says.', []),
             ('"' + "x" * 201 + ',"  Hollis says.', []),
             ('Hollis says. "The next sentence is not theirs."', []),
+            ('"The tide is turning." Hollis says nothing more.', []),
             ('The man who knew Corwin walks on. "Leave that rope alone."', [])):
         assert heard(text) == want, (text, heard(text))
     got = heard('"Wait for the tide," Hollis says. "It is not safe yet."')

@@ -158,7 +158,11 @@ def test_nulls():
     plain = Stub(json.dumps({"a": None}), json_mode=True)
     obj, _ = emit_json_ex(plain, "Return JSON.", "x")
     assert obj == {"a": None}, "without a schema a reply is left as sent"
-    assert ChapterPlanner is not None
+    planned = Stub(json.dumps({"title": "The bell", "goal": "The bell rings at night. Someone must answer it before dawn."}),
+                   json_mode="schema")
+    planned.gen["max_tokens"] = 100
+    got = ChapterPlanner(_Cfg(), store, planned)._plan_one('Return ONLY a JSON object: {"title": "t", "goal": "g"}')
+    assert got and planned.calls[0]["response_format"]["json_schema"]["name"] == "chapter", planned.calls[0]
     print("4. a schema reply's nulls are taken out, so absent means absent")
 
 
