@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 
 from .cast import traits_block
+from . import json_schemas
 from .llm import emit_json
 from .llm import stage as llm_stage
 from .memory import Entry, MemoryStore
@@ -446,7 +447,7 @@ class ChapterPlanner:
         obj = None
         for attempt in (1, 2):
             with llm_stage(self.llm, "plan"):
-                obj = emit_json(self.llm, instruction, payload)
+                obj = emit_json(self.llm, instruction, payload, schema=json_schemas.CHAPTER)
             if not isinstance(obj, dict) or not str(obj.get("title", "")).strip():
                 return None
             goal = str(obj.get("goal", "") or "")

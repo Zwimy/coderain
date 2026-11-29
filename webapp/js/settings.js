@@ -431,6 +431,13 @@ export async function renderSettings() {
           Ask for strict JSON in the behind-the-scenes calls</label>
         <p class="muted">For the planner, the memory summaries and other calls that must answer in JSON, asks the server to force valid
           JSON. Story text is not affected. A server that refuses is noted in the story's health log and gets plain requests after that.</p>
+        <div class="indent">
+          <label><input type="checkbox" id="gc-json-fields" ${st.generation.json_mode === "schema" ? "checked" : ""}>
+            Also require the exact fields (JSON schema)</label>
+          <p class="muted">For summaries, the long-term arc, memory catch-ups, chapter planning and fate, asks the server to hold the
+            reply to the exact fields. Only works with the box above, and with servers that support structured outputs (many hosted
+            providers do). One that refuses is asked for plain JSON instead. Not measured.</p>
+        </div>
       </details>
     </div>
 
@@ -650,7 +657,7 @@ export async function renderSettings() {
         repetition_penalty: $("#gc-rep").value,
         seed: $("#gc-seed").value,
         min_p: $("#gc-minp").value,
-        json_mode: $("#gc-json").checked,
+        json_mode: $("#gc-json").checked && ($("#gc-json-fields").checked ? "schema" : true),
         ...(isOpenRouter() ? {openrouter_provider: {
           order: $("#or-order").value,
           allow_fallbacks: !$("#or-only").checked,

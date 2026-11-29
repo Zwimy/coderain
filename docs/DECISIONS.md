@@ -37,7 +37,7 @@ measured on another (D-081).
 
 **Model output the app cannot use, or shows when it should not**
 - A reader that thinks, or replies with nothing: asked not to reason; an empty reply is a failure (D-040).
-- Fate's answers were often unusable before its fixes (D-053). Strict JSON for hosted models (D-076).
+- Fate's answers were often unusable before its fixes (D-053). Strict JSON for hosted models (D-076), and the exact fields (D-092).
 - The status block's label reached the reader in most small-model replies for months; no probe read the shown text (D-080).
 - The model check now asks every model for the block, the memory summary, the chapter plan and the planning step (D-079, D-081).
 
@@ -4110,3 +4110,23 @@ gemma3:4b) is not measured. To check when tests run: capture and wrong values on
 soak runs tell two different stories).
 
 Tests: `canon_focus_test.py`; the other canon tests pass unchanged.
+
+
+## D-092: Hosted replies can be held to a stage's exact fields (2026-11-29, the rest of D-076)
+
+**What was missing.** `json_mode` made a server return valid JSON; a valid object with other keys still left a fold with nothing.
+
+**What.** `generation.json_mode: "schema"` (Settings, "Also require the exact fields") sends `response_format: {"type": "json_schema", ...}` with
+`strict: true` for the fold summary (with and without memories), the long-term arc, the memory catch-up, chapter planning and fate; the other JSON
+stages, whose fields vary with what they say (the Director's proposal, generating a world, the lore check beside its tools), stay on plain JSON.
+Schemas are in strict form (every field required, none other, optional as "or null"), and the reply's nulls are removed before the app reads it, so a
+fold treats "or null" as a field left out; without that, a null `note` would have cleared the clock's note and a null `cause` written "Why: None".
+A test checks each schema against the fields its request shows, so the two cannot drift apart.
+
+**A server that refuses a schema** is asked for plain JSON instead, said once in the health log; if the refusal names nothing, plain JSON is tried
+before anything is given up. Plain JSON and Min-p are lost only as D-076 already did.
+
+**Not measured:** whether any provider's schema mode reduces broken or partial replies. No local model is helped: Ollama has its own format field,
+which this does not use.
+
+Tests: `json_schema_test.py`; `hosted_settings_test.py` passes unchanged.

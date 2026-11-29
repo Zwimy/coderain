@@ -76,15 +76,27 @@ def openrouter_provider(base_url, generation) -> dict | None:
     return dict(block)
 
 
-def json_overrides(llm, messages: list[dict]) -> dict:
-    """With `generation.json_mode: true`, ask the server to hold a JSON stage's reply to one JSON object (`response_format`). Only for a
-    prompt that itself asks for JSON, which some providers require, and never for prose."""
+JSON_OBJECT = {"type": "json_object"}
+
+
+def json_overrides(llm, messages: list[dict], schema: dict | None = None) -> dict:
+    """With `generation.json_mode: true`, ask the server to hold a JSON stage's reply to one JSON object (`response_format`);
+    with "schema", to the stage's exact fields when it has a schema (D-092). Only for a prompt that itself asks for JSON,
+    which some providers require, and never for prose."""
     gen = getattr(llm, "gen", None)
-    if not isinstance(gen, dict) or gen.get("json_mode") is not True:
+    mode = gen.get("json_mode") if isinstance(gen, dict) else None
+    if mode is not True and mode != "schema":
         return {}
     if not any("json" in str(m.get("content") or "").lower() for m in messages):
         return {}
-    return {"response_format": {"type": "json_object"}}
+    if mode == "schema" and schema is not None and getattr(llm, "_send_json_schema", True):
+        return {"response_format": {"type": "json_schema", "json_schema": {"name": schema["name"], "strict": True,
+                                                                          "schema": schema["schema"]}}}
+    return {"response_format": dict(JSON_OBJECT)}
+
+
+def _asks_schema(kw: dict) -> bool:
+    return isinstance(kw.get("response_format"), dict) and kw["response_format"].get("type") == "json_schema"
 
 
 def needs_fold(base_url, model) -> bool:
@@ -171,6 +183,7 @@ class LLM:
         # setting the server would not take is said in the story's health log.
         self._send_min_p = True
         self._send_json_format = True
+        self._send_json_schema = True
         self.on_notice = None
 
     @contextlib.contextmanager
@@ -261,6 +274,13 @@ class LLM:
             self._send_min_p = False
             self._notice(f"min_p is off for this model: {str(error)[:200]}")
             return _without_extra(kw, "min_p")
+        if _asks_schema(kw) and any(s in text for s in ("response_format", "schema", "structured output", "json mode",
+                                                         "json_mode", "json_object")):
+            # Ask for plain JSON instead first: losing the exact fields costs less than losing JSON altogether.
+            self._send_json_schema = False
+            self._notice(f"exact JSON fields (a schema) are off for this model, plain JSON is asked instead: "
+                         f"{str(error)[:200]}")
+            return {**kw, "response_format": dict(JSON_OBJECT)}
         if "response_format" in kw and any(s in text for s in ("response_format", "json_object", "json mode", "json_mode")):
             self._send_json_format = False
             self._notice(f"strict JSON replies are off for this model: {str(error)[:200]}")
@@ -269,7 +289,20 @@ class LLM:
 
     def _retry_bare(self, send, kw: dict, error):
         """The last try, without `min_p` and `response_format` for an error that named neither. They are given up only if that works:
-        a request that fails either way (too long, a bad model name) must not cost the settings for the rest of the session."""
+        a request that fails either way (too long, a bad model name) must not cost the settings for the rest of the session. A
+        schema is first swapped for plain JSON, so a server that only dislikes schemas keeps the rest."""
+        if _asks_schema(kw):
+            try:
+                resp = send(**{**kw, "response_format": dict(JSON_OBJECT)})
+            except Exception as e:  # noqa: BLE001 — inspected, then re-raised or tried bare
+                if not _may_be_rejection(e):
+                    raise
+                kw = {**kw, "response_format": dict(JSON_OBJECT)}
+            else:
+                self._send_json_schema = False
+                self._notice(f"the server took the request with plain JSON in place of a schema, so this model is asked that "
+                             f"from now on: {str(error)[:200]}")
+                return resp
         bare = _without_extra(kw, "min_p")
         bare.pop("response_format", None)
         removed = [name for name, there in (("min_p", "min_p" in (kw.get("extra_body") or {})),
@@ -348,6 +381,8 @@ class LLM:
             p["extra_body"] = eb
         if not self._send_json_format:
             p.pop("response_format", None)
+        elif not self._send_json_schema and _asks_schema(p):
+            p["response_format"] = dict(JSON_OBJECT)
         return p
 
     def _wire(self, messages: list[dict]) -> list[dict]:
@@ -568,8 +603,18 @@ JSON_RETRY_CEILING = 24576
 # floor that could not engage — so the bug it was written for stayed live.
 
 
+def without_nulls(value):
+    """A schema reply without its nulls: "or null" is how a strict schema says optional (D-092), and the app reads a missing
+    field, not an empty one."""
+    if isinstance(value, dict):
+        return {k: without_nulls(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [without_nulls(v) for v in value if v is not None]
+    return value
+
+
 def emit_json_ex(llm, system: str, payload: str = "", retry: int = 1,
-                 messages: list[dict] | None = None,
+                 messages: list[dict] | None = None, schema: dict | None = None,
                  **overrides) -> tuple[dict | None, str | None]:
     """Structured-emit with error reporting: returns (obj, None) on success or
     (None, reason) on failure — callers decide whether to degrade or surface it.
@@ -589,7 +634,7 @@ def emit_json_ex(llm, system: str, payload: str = "", retry: int = 1,
         overrides.setdefault(
             "max_tokens", max(JSON_MIN_TOKENS,
                               int(llm.gen.get("max_tokens", 0) or 0)))
-        for key, value in json_overrides(llm, convo).items():
+        for key, value in json_overrides(llm, convo, schema).items():
             overrides.setdefault(key, value)
     err = "no attempts made"
     for _ in range(retry + 1):
@@ -599,7 +644,7 @@ def emit_json_ex(llm, system: str, payload: str = "", retry: int = 1,
             return None, f"model call failed: {e}"
         obj = extract_json(text)
         if obj is not None:
-            return obj, None
+            return (without_nulls(obj) if schema is not None else obj), None
         tail = text.strip()[-80:].replace("\n", " ")
         # Two of these three mean "the model ran out of room", not "the model got
         # it wrong", and they are the two that actually happen on a reasoning

@@ -324,7 +324,7 @@ def get_settings():
             "repetition_penalty": core._cfg.generation.get("repetition_penalty"),
             "seed": core._cfg.generation.get("seed"),
             "min_p": core._cfg.generation.get("min_p"),
-            "json_mode": core._cfg.generation.get("json_mode") is True,
+            "json_mode": _json_mode(core._cfg.generation.get("json_mode")),
             "openrouter_provider": _routing_shown(core._cfg.generation.get("openrouter_provider")),
         },
         "quick_actions": _clean_quick_actions(core._cfg.raw.get("quick_actions")),
@@ -369,6 +369,11 @@ def get_settings():
 # are kept as they are.
 _ROUTING_KEYS = ("order", "allow_fallbacks", "data_collection", "zdr", "require_parameters")
 _PROVIDER_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$")
+
+
+def _json_mode(value):
+    """False, True (one JSON object) or "schema" (the stage's exact fields, D-092): only those, spelled exactly."""
+    return value if value is True or value == "schema" else False
 
 
 def _routing_shown(block) -> dict:
@@ -537,8 +542,8 @@ def put_settings(body: dict):
                 except (TypeError, ValueError):
                     pass
     if "json_mode" in gen:
-        if gen["json_mode"] is True:
-            raw["generation"]["json_mode"] = True
+        if _json_mode(gen["json_mode"]):
+            raw["generation"]["json_mode"] = _json_mode(gen["json_mode"])
         else:
             raw["generation"].pop("json_mode", None)
     if isinstance(gen.get("openrouter_provider"), dict):

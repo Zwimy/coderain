@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 
 from . import charmemory
+from . import json_schemas
 from . import retcon
 from .config import facts_switch
 from .llm import emit_json_ex
@@ -98,6 +99,8 @@ Return ONLY a JSON object, no prose, with this shape:
 """ + _MEMORY_FIELD.rstrip().rstrip(",") + """
 }
 """ + _MEMORY_RULE
+# The exact fields each request asks for, for a server that holds replies to a schema (D-092).
+_SCHEMAS = {SCENE_INSTRUCTION_MEMORIES: json_schemas.SCENE_MEMORIES, CATCH_UP_INSTRUCTION: json_schemas.CATCH_UP}
 # What one catch-up request reads at most: a few folds' worth, so one answer is not asked to cover a long stretch.
 CATCH_UP_TURNS = 10
 CATCH_UP_CHARS = 24000
@@ -109,6 +112,7 @@ events by [[type:slug]] only.
 
 Return ONLY a JSON object: {"arc": "<the updated synopsis>"}
 """
+_SCHEMAS.update({SCENE_INSTRUCTION: json_schemas.SCENE, ARC_INSTRUCTION: json_schemas.ARC})
 
 
 def _as_day(v) -> int:
@@ -239,7 +243,7 @@ class Summarizer:
         llm = self.llm if llm is None else llm
         with llm_stage(llm, "fold"):
             obj, err = emit_json_ex(llm, rules + "\n\n" + instruction,
-                                    payload)
+                                    payload, schema=_SCHEMAS.get(instruction))
         if obj is None and err:
             self.store.log_degraded("fold", f"fold JSON failed: {err}"[:400])
         return obj, err or ""
