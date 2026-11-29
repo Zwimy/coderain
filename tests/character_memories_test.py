@@ -233,12 +233,13 @@ def test_what_the_writer_sees():
     cached, volatile = store.assemble_parts([], "I greet Hollis Wren.", layout="cache")
     assert SECTION in volatile and SECTION not in cached[0]["content"], "what is in play changes with the action"
     store.upsert_entry("characters.md", card("Hollis Wren", "H" * 300, pinned="true"))
+    # smaller than the pinned card: at the card's priority the smaller would be placed first and cut the card
     charmemory.save_sheets(store, {"hollis-wren": charmemory.Sheet(
-        "Hollis Wren", [Memory(f"{ch} " * 70) for ch in "abcdef"], [])})
+        "Hollis Wren", [Memory(f"Hollis did thing {ch}.") for ch in "abcdef"], [])})
     roomy = store.assemble([], "I wait.")[0]["content"]
     assert SECTION in roomy and "H" * 300 in roomy
     always = len(roomy.split(f"## {SECTION}")[0].split("# STORY & MEMORY CONTEXT")[1])
-    tiny = store.assemble([], "I wait.", budget_tokens=(always + 200) // 4)[0]["content"]
+    tiny = store.assemble([], "I wait.", budget_tokens=(always + 100) // 4)[0]["content"]
     assert "H" * 300 in tiny, "memories pushed a pinned card out of a tight prompt"
     pick = charmemory.select([Memory("x" * 400, "hurt", "", 5, 1, 1), Memory("y" * 400, "hurt", "", 5, 2, 2),
                               Memory("z" * 400, "hurt", "", 5, 3, 3)])
