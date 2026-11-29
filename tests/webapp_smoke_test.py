@@ -2763,6 +2763,7 @@ with sync_playwright() as p:
 
     keng.llm = keng.summarizer.llm = Rememberer()
     page.evaluate(f"location.hash = '#play/{k_slug}'")
+    page.wait_for_selector("text=Hollis Wren pours drink 11.", timeout=8000)
     page.wait_for_selector("#mem-btn", timeout=8000)
     page.click("#mem-btn")
     page.wait_for_selector("#mem-catch", timeout=6000)
@@ -2782,6 +2783,41 @@ with sync_playwright() as p:
         failures.append(f"catching up memories: offered {offer!r}, then {after!r}")
     page.click("#catch-close")
     print("56) the Memory window offers to read unread turns for memories, reads them and says so")
+
+    # 57) Change a fact (D-089): shows where the old wording is, saves the change, lists it, and undoes it after asking.
+    r_slug = c.post("/api/saves", json={"title": "Change check", "mode": "simple",
+                                        "premise": "Corwin keeps the ferry.\n\n## Opening\nThe bell rings."}).json()["slug"]
+    page.evaluate(f"location.hash = '#play/{r_slug}'")
+    page.wait_for_selector("text=The bell rings.", timeout=8000)     # the last case's story is on screen until this one paints
+    page.wait_for_selector("#mem-btn", timeout=8000)
+    page.click("#mem-btn")
+    page.wait_for_selector("#mem-change", timeout=6000)
+    page.click("#mem-change")
+    page.wait_for_selector("#rc-text", timeout=6000)
+    page.fill("#rc-text", "Bram keeps the ferry now.")
+    page.click("details.adv > summary")
+    page.fill("#rc-old", "Corwin")
+    page.fill("#rc-new", "Bram")
+    page.click("#rc-show")
+    page.wait_for_selector("#rc-found .rc-lines", timeout=6000)
+    where = page.inner_text("#rc-found")
+    page.click("#rc-save")
+    page.wait_for_selector("#rc-past [data-undo]", timeout=6000)
+    listed = page.inner_text("#rc-past")
+    premise = server._engine(r_slug).store.read("premise.md")
+    page.click("#rc-past [data-undo]")
+    page.wait_for_selector("#cm-yes", timeout=6000)
+    if page.inner_text("#cm-yes").strip().lower() != "undo":
+        failures.append(f"the undo question's button reads {page.inner_text('#cm-yes')!r}")
+    page.click("#cm-yes")
+    page.wait_for_function("document.querySelector('#rc-past') && document.querySelector('#rc-past').textContent"
+                           ".includes('No changes yet')", timeout=8000)
+    back = server._engine(r_slug).store.read("premise.md")
+    if ("1 line would change" not in where or "Bram keeps the ferry now." not in listed or "Bram keeps the ferry." not in premise
+            or "Corwin keeps the ferry." not in back):
+        failures.append(f"change a fact: where {where!r}, listed {listed!r}, premise {premise!r}, undone {back!r}")
+    page.click("#rc-close")
+    print("57) changing a fact shows where the old wording is, saves it, and undoes it after asking")
 
     browser.close()
 

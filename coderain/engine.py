@@ -16,6 +16,7 @@ from typing import Iterator
 
 from . import fate as fate_mod
 from . import charmemory
+from . import retcon
 from . import features
 from . import retry as retry_mod
 from . import sidecar as sidecar_mod
@@ -30,7 +31,7 @@ from .config import Config, context_budget
 from .config import HISTORY_FLOOR_TURNS, facts_switch, history_block, history_budget, short_term_turns
 from .llm import LLM
 from .llm import stage as llm_stage
-from .memory import Entry, MemoryStore, SCENE_STATE_HEAD, context_with_scene, echo_line_sets, insert_static, safe_output_regex
+from .memory import AUTHOR_CHANGES_TITLE, Entry, MemoryStore, SCENE_STATE_HEAD, context_with_scene, echo_line_sets, insert_static, safe_output_regex
 from .tailties import tail_ties
 from .tics import find_tics, tic_line
 from .planner import ChapterPlanner
@@ -1532,6 +1533,7 @@ class Engine:
         prior = self.store.companion_chat_tail(slug, lines=12)
         remembered = (charmemory.block(comp.title, charmemory.memories_of(self.store, slug))
                       if self.character_memories else "")
+        changed = retcon.lines_for_prompt(self.store)
         sys = (f"You ARE {comp.title}, a companion travelling with the player in "
                "an interactive story. This is a PRIVATE conversation between "
                "story turns — speak in first person, fully in character (see "
@@ -1541,6 +1543,7 @@ class Engine:
                "conversational (2-6 sentences).\n\n# WHO YOU ARE\n"
                + comp.render()
                + (f"\n# WHAT YOU REMEMBER\n{remembered}" if remembered else "")
+               + (f"\n\n# {AUTHOR_CHANGES_TITLE.upper()}\n{changed}" if changed else "")
                + (f"\n# YOUR CURRENT STATE\n{mood}" if mood else "")
                + (f"\n\n# WHAT JUST HAPPENED IN THE STORY\n{story}" if story
                   else "")

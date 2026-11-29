@@ -523,6 +523,11 @@ FILE_SKELETONS = {
         "One section per character, one line per memory. A line that starts with a [T..] tag was collected from those turns, "
         "and goes if you branch or undo past them. A line you write without a tag is yours: it is always kept.\n"
     ),
+    "memory/author-changes.md": (
+        "# Facts the author changed\n\n"
+        "One line each, starting with \"- \". The writer and every later summary are told these are true now, over anything "
+        "older that disagrees.\n"
+    ),
     "events.md": (
         "# Scenario event rules\n\n"
         "\"When X, then Y\" rules the Logic Agent enforces (the Writer never "
@@ -564,7 +569,8 @@ SCENARIO_FILES = [
 # Play state: created fresh per save (never authored).
 PLAY_FILES = ["transcript.md", "memory/scenes.md", "memory/arc.md",
               "memory/timeline.md", "memory/facts.md",
-              "memory/companion-chat.md", "memory/character-memories.md", "custom-instructions.md"]
+              "memory/companion-chat.md", "memory/character-memories.md", "memory/author-changes.md",
+              "custom-instructions.md"]
 
 DEFAULT_PREMISE = (
     "A rain-soaked frontier town on the edge of a haunted forest. Grim, grounded "

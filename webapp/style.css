@@ -688,3 +688,5 @@ label + .hint { margin-top: 3px; }
 .lw-add p { flex: 1 0 100%; margin: 0; }
 .lw-add select { flex: 1 1 180px; }
 .lw-add input { flex: 2 1 220px; }
+.rc-lines { list-style: none; margin: 0; padding: 0; max-height: 30vh; overflow: auto; }
+.rc-lines li { padding: 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

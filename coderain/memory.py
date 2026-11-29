@@ -259,7 +259,7 @@ EDITABLE_FILES = [
     "player.md", "characters.md", "locations.md", "factions.md", "items.md",
     "canon-events.md", "threads.md", "events.md", "custom-instructions.md",
     "memory/scenes.md", "memory/arc.md", "memory/timeline.md",
-    "memory/facts.md", "memory/character-memories.md", "memory/companion-chat.md",
+    "memory/facts.md", "memory/character-memories.md", "memory/author-changes.md", "memory/companion-chat.md",
     "transcript.md", "state.json",
 ]
 
@@ -773,8 +773,10 @@ def insert_static(content: str, block: str) -> str:
 
 # Titles of the sections `_gather_sections` and its sisters make, by how often they change.
 _STATIC_TITLES = frozenset({"Premise", "World", "You"})
+AUTHOR_CHANGES_TITLE = "Changed by the author (true now; anything earlier that disagrees is out of date)"   # D-089
 _SLOW_TITLES = frozenset({"Open threads", "Story so far (arc)", "Established facts (timeless truths)", "Story structure (chapter plan)",
-                          "Recent scenes", "Timeline (shorthand; recall a [T..] range for detail)", "Known canon events"})
+                          "Recent scenes", "Timeline (shorthand; recall a [T..] range for detail)", "Known canon events",
+                          AUTHOR_CHANGES_TITLE})
 EARLIER_TITLE = "From earlier in the story (the words as they were written)"
 _PER_TURN_TITLES = ("Linked to what is in play", "Related past scenes", "Referenced (by name)", "Recalled (semantically related)",
                     "Companion side-chat", "Story beat", "From earlier in the story")
@@ -2137,6 +2139,12 @@ class MemoryStore:
             raw_player = _strip_h1(self.read("player.md"))
             if raw_player:
                 sections.append((0, "You", raw_player))
+        # What the author changed (D-089): always in, because it overrides anything older that disagrees, the recent turns
+        # included.
+        from . import retcon
+        changed = retcon.lines_for_prompt(self)
+        if changed:
+            sections.append((0, AUTHOR_CHANGES_TITLE, changed))
         clock = a.clock = self.clock_str()
         loc = self.world_state().get("player", {}).get("location", "")
         # The place the player is IN should always be in context so its details
@@ -3053,6 +3061,12 @@ class SaveLibrary:
             warnings.append(
                 "no snapshot old enough — memory files (characters, scenes, "
                 "arc) may contain post-branch knowledge")
+
+        # the author's changes are corrections, not story: the branch keeps the latest ones, whatever the snapshot held (D-089)
+        from . import retcon
+        if (src / retcon.FILE).exists():
+            (dst / retcon.FILE).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src / retcon.FILE, dst / retcon.FILE)
 
         # 2) transcript: exactly turns 1..N (verbatim, from the source).
         dst_store.write("transcript.md", templates.FILE_SKELETONS["transcript.md"])

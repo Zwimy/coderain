@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 
 from . import charmemory
+from . import retcon
 from .config import facts_switch
 from .llm import emit_json_ex
 from .llm import stage as llm_stage
@@ -620,7 +621,8 @@ class Summarizer:
             names = "\n".join(f"- {e.slug}: {e.title}" + (f" (also: {', '.join(e.aliases)})" if e.aliases else "")
                               for e in here)
             return {"first": first, "last": last, "chunk": turns,
-                    "payload": f"CHARACTERS ON FILE (use these slugs):\n{names}\n\nTURNS:\n{_turns_text(turns)}"}
+                    "payload": retcon.for_fold(self.store)
+                    + f"CHARACTERS ON FILE (use these slugs):\n{names}\n\nTURNS:\n{_turns_text(turns)}"}
         return None
 
     def ask_memories(self, step: dict, llm=None) -> tuple[dict | None, str]:
@@ -766,7 +768,7 @@ class Summarizer:
         # Hand the active chapter to the fold so it can report chapter_goal_met for
         # free (no extra call). Empty string when there's no outline.
         chapter_hint = self.planner.active_fold_hint() if self.planner else ""
-        payload = self._existing_context(turns) \
+        payload = retcon.for_fold(self.store) + self._existing_context(turns) \
             + (("\n\n" + chapter_hint) if chapter_hint else "") \
             + "\n\nTURNS:\n" + _turns_text(turns)
         return payload, chapter_hint
@@ -905,7 +907,7 @@ class Summarizer:
             return {"ok": False, "error": f"turns {rng} are no longer all in the "
                                           "transcript (branched or undone)"}
         self.store.snapshot(keep=self.snapshot_keep, reason="refold")
-        payload = self._existing_context(turns) + "\n\nTURNS:\n" + _turns_text(turns)
+        payload = retcon.for_fold(self.store) + self._existing_context(turns) + "\n\nTURNS:\n" + _turns_text(turns)
         obj = self._emit_json(SCENE_INSTRUCTION, payload)
         summary = str((obj or {}).get("scene_summary", "")).strip()[:BODY_LIMIT]
         if not summary:
@@ -982,7 +984,7 @@ class Summarizer:
         return self._apply_arc(self._emit_json(ARC_INSTRUCTION, self._arc_request(scenes)))
 
     def _arc_request(self, scenes: list[Entry]) -> str:
-        return "CURRENT ARC:\n" + (self.store.read("memory/arc.md")) \
+        return retcon.for_fold(self.store) + "CURRENT ARC:\n" + (self.store.read("memory/arc.md")) \
             + "\n\nOLDER SCENES:\n" + "\n\n".join(e.render() for e in scenes)
 
     def _apply_arc(self, obj: dict | None) -> list[str] | None:

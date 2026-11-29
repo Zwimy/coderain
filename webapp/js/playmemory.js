@@ -3,6 +3,7 @@
 import {$, api, esc, guard, toast} from "./util.js";
 import {closeModal, openModal} from "./modal.js";
 import {catchUpModal} from "./catchup.js";
+import {retconModal} from "./retcon.js";
 import {duplicatesModal} from "./duplicates.js";
 import {loreWebModal} from "./loreweb.js";
 import {foldReview} from "./folds.js";
@@ -17,6 +18,7 @@ export function wireMemory({slug, resync}) {
       "memory/timeline.md": "Timeline", "memory/facts.md": "Facts",
       "memory/companion-chat.md": "Companion chats",
       "memory/character-memories.md": "What characters remember",
+      "memory/author-changes.md": "Facts you changed",
       "transcript.md": "Transcript (raw)", "state.json": "World state + sheet",
       "writer-rules.md": "Writer rules", "memory-rules.md": "Memory rules",
       "rpg-rules.md": "RPG rules", "custom-instructions.md": "Custom instructions",
@@ -35,6 +37,7 @@ export function wireMemory({slug, resync}) {
         <button id="mem-dups" title="find the same person written under two names, and merge them">Duplicates…</button>
         <button id="mem-web" title="see how entries point at each other, and add or remove connections">Lore web…</button>
         <button id="mem-catch" title="read earlier turns for what characters will remember">Memories…</button>
+        <button id="mem-change" title="say what is true now, over anything older">Change a fact…</button>
         <button id="mem-folds" title="review the scene summaries the folds wrote"
           >Recent folds…</button>
         <button id="mem-override" class="hidden"></button>
@@ -45,6 +48,7 @@ export function wireMemory({slug, resync}) {
     $("#mem-dups").addEventListener("click", () => duplicatesModal(slug));
     $("#mem-web").addEventListener("click", () => loreWebModal(`/api/saves/${slug}`));
     $("#mem-catch").addEventListener("click", () => catchUpModal(slug));
+    $("#mem-change").addEventListener("click", () => retconModal(slug));
     $("#mem-folds").addEventListener("click",
       () => foldReview(slug, {onDemand: true}));
 

@@ -50,6 +50,10 @@ measured on another (D-081).
 - A title in front of a name ("Master Renn", "Renn") no longer makes a second character, when only one name carries it (D-083).
 - Doubled characters are noted once in the reply's memory notes, for the owner to merge or leave (D-088).
 
+**A fact the author changed keeps coming back**
+- One edit left the other places saying the old thing, and a later summary could restore it. "Change a fact" tells the writer and every summary
+  what is true now, and can replace the old wording with an undo (D-089). Not measured on a model.
+
 ---
 
 ## D-001 — A pinned entry does not consume its inclusion group's winner
@@ -4042,3 +4046,25 @@ honestly. Nothing is merged without the owner (D-030).
 **Not measured on a model yet** (D-087 applies to the catch-up's answers too).
 
 Tests: `memory_catchup_test.py`, browser case 56.
+
+
+## D-089: Changing an established fact (2026-11-29, plan phase 5 "retcon")
+
+**What the plan asked.** "A retcon is an explicit operation"; authority is the author first. A fact is written down in cards, facts, summaries, the
+arc, the timeline, memories and the recent turns the writer reads word for word, so editing one place left the rest saying the old thing, and the
+next summary of old turns could write it straight back.
+
+**What.** "Change a fact..." in the Memory window takes what is true now. It goes into `memory/author-changes.md`: the writer is told it every turn
+(always kept, so a tiny prompt cannot drop it, and in the stable part of a cached prompt), and so are fold summaries, the arc, a redone summary, a
+memory catch-up and a companion's private chat, each told not to record the older version. Optionally, wording is replaced across the story's
+memory files as whole words, never in slugs, anchors, [[links]], attribute names or memory tags, with a preview of every line first. Each changed
+line is noted before any file is written, and **Undo** puts back the lines that still read as the change left them; lines changed since are kept and
+reported. The newest 20 changes (within 2,500 characters) are told. A branch keeps the latest changes even from an older snapshot: they correct the
+story, they are not events in it.
+
+**Not changed.** The transcript (each turn has its own editor). A character's looks: the canon reader has its own corrections (D-028).
+
+**Not measured:** whether a small model follows the change when the recent turns still say the old thing.
+
+Tests: `retcon_test.py`, browser case 57. Case 56 and 57 also wait for their own story to paint: case 57 first ran its dialog on the previous
+case's page, still on screen.
