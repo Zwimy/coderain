@@ -2678,6 +2678,31 @@ with sync_playwright() as p:
     print("53) one character editor: a library character edits in it with stat boxes, saving into the same character; other stats only "
           "where they are kept; a new one starts playable; a blank name is refused")
 
+    # 54) A story's own reply length in Play aids (D-086): chosen, saved, still chosen on reopening; "Same as Settings" clears it.
+    l_slug = c.post("/api/saves", json={"title": "Length check", "mode": "simple",
+                                        "premise": "A harbour.\n\n## Opening\nYou arrive."}).json()["slug"]
+    page.evaluate(f"location.hash = '#play/{l_slug}'")
+    page.wait_for_selector("#aids-btn", timeout=8000)
+    if page.inner_text("#aids-btn").strip().lower() != "play aids":
+        failures.append(f"the Play aids button reads {page.inner_text('#aids-btn')!r}")
+    page.click("#aids-btn")
+    page.wait_for_selector("#aid-length", timeout=4000)
+    first = page.input_value("#aid-length")
+    page.select_option("#aid-length", "short")
+    page.click("#aids-save")
+    page.wait_for_function("!document.querySelector('#aid-length') || !document.querySelector('#aid-length').offsetParent", timeout=6000)
+    saved = c.get(f"/api/saves/{l_slug}/aids").json()["reply_length"]
+    page.click("#aids-btn")
+    page.wait_for_selector("#aid-length", timeout=4000)
+    again = page.input_value("#aid-length")
+    page.select_option("#aid-length", "")
+    page.click("#aids-save")
+    page.wait_for_timeout(900)
+    cleared = c.get(f"/api/saves/{l_slug}/aids").json()["reply_length"]
+    if (first, saved, again, cleared) != ("", "short", "short", ""):
+        failures.append(f"a story's reply length: before, saved, reopened, cleared = {(first, saved, again, cleared)}")
+    print("54) a story's own reply length is chosen in Play aids, kept, and cleared back to the app's setting")
+
     browser.close()
 
 srv.should_exit = True

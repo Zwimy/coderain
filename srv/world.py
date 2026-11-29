@@ -8,6 +8,7 @@ from fastapi import APIRouter
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
 from coderain import fate
+from coderain.memory import REPLY_LENGTHS
 from coderain.generator import _split_premise_body
 from coderain.generator import _write_premise_md
 from coderain.profiles import entry_from_character
@@ -84,21 +85,32 @@ def put_authors_note(slug: str, body: dict):
 
 @router.get("/api/saves/{slug}/aids")
 def get_aids(slug: str):
-    ws = _save_store(slug).world_state()
+    store = _save_store(slug)
+    ws = store.world_state()
     return {"quick_actions": _clean_quick_actions(ws.get("quick_actions")),
-            "regex_rules": _clean_regex_rules(ws.get("regex_rules"))}
+            "regex_rules": _clean_regex_rules(ws.get("regex_rules")),
+            "reply_length": store.reply_length()}
 
 
 @router.put("/api/saves/{slug}/aids")
 def put_aids(slug: str, body: dict):
-    """ST-30 per-save quick actions + ST-31 persistent output regex rules."""
+    """ST-30 per-save quick actions + ST-31 persistent output regex rules, and the story's own reply length (D-086: ""
+    follows the app's setting; a save without the key leaves it as it was)."""
     store = _save_store(slug)
     qa = _clean_quick_actions(body.get("quick_actions"))
     rules = _clean_regex_rules(body.get("regex_rules"))
+    length = body.get("reply_length")
+    if length is not None and length not in ("", *REPLY_LENGTHS):
+        raise HTTPException(400, f"reply length must be one of {', '.join(REPLY_LENGTHS)}, or empty")
     with _exclusive():                           # don't race a live turn's state write
         state = store.world_state()
         state["quick_actions"] = qa
         state["regex_rules"] = rules
+        if length is not None:
+            if length:
+                state["response_length"] = length
+            else:
+                state.pop("response_length", None)
         store.set_world_state(state)
     return {"ok": True}
 

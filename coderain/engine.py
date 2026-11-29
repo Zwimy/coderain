@@ -528,7 +528,7 @@ class Engine:
                          "player actually said they do — then stop at the player's "
                          "next decision and hand control back. Never put words in "
                          "the player's mouth or take actions for them.")
-        length = str(self.cfg.generation.get("response_length", "medium")).lower()
+        length = str(self.story_generation().get("response_length", "medium")).lower()
         if length == "short":
             parts.append("LENGTH: keep it short — 1-2 short paragraphs, then stop "
                          "and hand control back. Do not pad or over-describe.")
@@ -1180,6 +1180,12 @@ class Engine:
                                         f"invalid rule {find[:60]}: {e}")
         return text
 
+    def story_generation(self) -> dict:
+        """The generation settings for THIS story's replies: the app's, with the story's own reply length when it has one
+        (D-086). Read fresh each time, so a change in the Play aids dialog applies to the next reply without a restart."""
+        length = self.store.reply_length()
+        return {**self.cfg.generation, "response_length": length} if length else self.cfg.generation
+
     def _reply_prefix(self) -> str:
         """ST-22 'Start reply with': a persistent literal prefix every generated
         narrator turn begins with (e.g. a quote, an asterisk, a name). Cross-provider
@@ -1315,7 +1321,7 @@ class Engine:
             # turn instead of a short one (measured 4/4 empty on the shipped
             # default model). See config.REASONING_HEADROOM.
             stream = self.llm.stream(
-                messages, max_tokens=config.prose_tokens(self.cfg.generation))
+                messages, max_tokens=config.prose_tokens(self.story_generation()))
             # Filter in EVERY mode (see the tool path above): never leak a
             # ```rpg block, and keep the world/lore delta channel open.
             stream = sidecar_mod.filter_sidecar(stream, hidden)
@@ -1707,7 +1713,7 @@ class Engine:
     def _generate_with_tool(self, messages) -> str:
         return self.llm.complete_with_tools(
             messages, LOOKUP_TOOL, self._dispatch_tool,
-            max_tokens=config.prose_tokens(self.cfg.generation)).strip()
+            max_tokens=config.prose_tokens(self.story_generation())).strip()
 
     def _dispatch_tool(self, name, args):
         """Resolve a memory tool call (shared by the lookup path and Trinity's

@@ -357,7 +357,9 @@ class TrinityBrain:
             # default (qwen3:4b, medium/2500) kept producing empty turns, which is
             # the exact failure the comment above it claimed to have fixed.
             from ..config import prose_tokens
-            overrides["max_tokens"] = prose_tokens(self.writer_llm.gen)
+            length = self.store.reply_length()          # the story's own reply length, when it has one (D-086)
+            gen = {**self.writer_llm.gen, "response_length": length} if length else self.writer_llm.gen
+            overrides["max_tokens"] = prose_tokens(gen)
         # The writer is told not to emit a sidecar; strip one defensively anyway so a
         # stray block never leaks into the prose. Mechanics come from the Director.
         raw = self.writer_llm.stream(writer_msgs, **overrides)

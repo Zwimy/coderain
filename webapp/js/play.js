@@ -75,8 +75,8 @@ export async function renderPlay(slug) {
           <button id="undo">Undo</button>
           <button id="retry">Retry</button>
           <button id="branch">Branch…</button>
-          <button id="aids-btn" title="quick actions &amp; output cleanup rules"
-            >Quick actions</button>
+          <button id="aids-btn" title="this story's reply length, quick actions, output cleanup rules and fate"
+            >Play aids</button>
           <button id="stop" class="hidden" title="stop generating">■ Stop</button>
         </div>
         <div id="quick-bar"></div>

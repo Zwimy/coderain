@@ -23,6 +23,13 @@ export function wireAids({slug, send, actions}) {
     const fate = await api(`/api/saves/${slug}/fate`);          // D-045
     openModal(`
       <h1>Play aids</h1>
+      <label for="aid-length">Reply length <span class="muted">(this story)</span></label>
+      <select id="aid-length">
+        <option value="">Same as Settings</option>
+        <option value="short">Short: 1 or 2 paragraphs</option>
+        <option value="medium">Medium</option>
+        <option value="long">Long: 4 to 6 paragraphs</option>
+      </select>
       <label>Quick actions <span class="muted">(this story, one per line)</span></label>
       <textarea id="qa-list" rows="4"
         placeholder="Look around&#10;Check my inventory&#10;Wait and listen"
@@ -58,6 +65,7 @@ export function wireAids({slug, send, actions}) {
     (aids.regex_rules || []).forEach(addRow);
     $("#fate-mode").value = fate.mode || "off";
     $("#fate-die").checked = !!fate.show_die;
+    $("#aid-length").value = aids.reply_length || "";
     $("#rx-add").addEventListener("click", () => addRow({}));
     $("#aids-cancel").addEventListener("click", closeModal);
     $("#aids-save").addEventListener("click", async () => {
@@ -76,7 +84,7 @@ export function wireAids({slug, send, actions}) {
       }
       const ok = await guard(
         () => api(`/api/saves/${slug}/aids`,
-                  {method: "PUT", body: {quick_actions: quick, regex_rules: rules}}),
+                  {method: "PUT", body: {quick_actions: quick, regex_rules: rules, reply_length: $("#aid-length").value}}),
         "Couldn't save your quick actions");
       if (ok === undefined) return;          // keep the modal + their edits
       closeModal();

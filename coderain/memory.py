@@ -243,6 +243,8 @@ def merge_ties(old: str, new: str, own: str = "") -> str:
     return line()
 
 
+REPLY_LENGTHS = ("short", "medium", "long")      # a story may set its own (state.json), else the app's setting applies
+
 # Files a custom lore type may NEVER shadow: built-in registries, rules, and
 # the non-registry story files (declaring "events" as a lore type would turn
 # unfired event rules into Writer-visible lorebook entries).
@@ -1195,6 +1197,11 @@ class MemoryStore:
         return "\n".join(out).strip()
 
     # --- response style (Wave 4) --------------------------------------------
+    def reply_length(self) -> str:
+        """This story's own reply length ("short", "medium" or "long"), or "" to follow the app's setting (D-086)."""
+        value = self.world_state().get("response_length")
+        return value if value in REPLY_LENGTHS else ""
+
     def custom_instructions(self) -> str:
         """The user-authored per-save style directives: everything below the
         `---` divider in custom-instructions.md."""
@@ -3053,7 +3060,7 @@ class SaveLibrary:
                 # Carry forward top-level state that NO event delta can rebuild
                 # (author's note, quick actions, output-regex rules) — else a
                 # branch before the first fold silently loses them.
-                for k in ("authors_note", "quick_actions", "regex_rules"):
+                for k in ("authors_note", "quick_actions", "regex_rules", "response_length"):
                     if k in cur_full:
                         state[k] = cur_full[k]
                 dst_store.set_world_state(state)

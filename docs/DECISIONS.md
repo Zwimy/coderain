@@ -3963,3 +3963,16 @@ shared state, and a check for undefined names (shown to catch a removed import a
 
 Tests: the browser suite (cases 1-53), `webapp_test.py` (imports resolve, none unused), and a browser run with no model of the paths the suite does not
 save through: play aids, the author's note, a failed send, Draft, Undo and the companion chat.
+
+
+## D-086: A story can set its own reply length (2026-11-29, D-056 item 15)
+
+**What.** Play aids (the button was "Quick actions") has "Reply length (this story)": Same as Settings, Short, Medium or Long. It is kept in the story's
+state (`response_length`, carried into a branch). The engine reads it fresh each turn (`Engine.story_generation`) for the prompt's length line and the
+reply's token budget, in single-brain, the memory-tool path and the quad Writer. Unset, or any other value, means the app's setting.
+
+**Left out:** "streaming" from the original item: replies always stream, so there was no setting to give a story.
+
+**Known limit.** A length cap did not stop a looping small model in D-070; this is about how long a healthy story's replies are.
+
+Tests: `story_length_test.py`, browser case 54.
