@@ -55,6 +55,9 @@ def test_not_attributed():
     """2."""
     for text in ("Corin watched the beast, its silver eyes fixed on him.",
                  "Odile's eyes glittered like green glass.",
+                 "Odile's eyes were like green glass.",
+                 "Her eyes were grey when Odile looked.",
+                 "Corin saw the creature's glowing silver eyes close.",
                  "Odile saw that Corin's friend had her red hair." if False else "A stranger shook out her red hair.",
                  "Odile and Corin stood; her grey eyes narrowed.",
                  "Her black hair was wet.",
