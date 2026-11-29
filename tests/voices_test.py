@@ -66,6 +66,9 @@ def test_who_said_it():
         assert heard(text) == want, (text, heard(text))
     got = heard('"Wait for the tide," Hollis says. "It is not safe yet."')
     assert got == [("hollis-wren", "Wait for the tide.")], got
+    shared = voices._names([card("Sable Quin", aliases=["the Captain"]), card("Odile Marsh", aliases=["the Captain"])])
+    got = voices.spoken('"Leave that rope alone," the Captain says.', shared)
+    assert got == [], ("an alias two characters share gave the line to one of them", got)
     print("1. only a line whose speaker is named beside it is picked")
 
 
