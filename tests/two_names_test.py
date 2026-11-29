@@ -108,6 +108,11 @@ def test_characters_only_and_edges():
     promote(s, "Master Renn")
     assert sorted(entries(store)) == ["master-renn", "renn"]
     assert entries(store)["master-renn"].body.startswith("Master Renn did"), "the written slug was not used"
+    store, s = fresh("Renn")
+    store.upsert_entry("characters.md", Entry(title="Tobiah", slug="master-renn", importance=3, body="Tobiah is here."))
+    promote(s, "Master Renn")                                              # the slug names Tobiah's entry: it is used
+    got = entries(store)
+    assert got["renn"].body == "Renn is here." and got["master-renn"].body.startswith("Master Renn did"), got
     print("5-6. places keep their titles apart; a bare title is a name; a slug on file is used as written")
 
 
