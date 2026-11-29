@@ -87,7 +87,20 @@ def test_replace_and_undo():
         "[T1-4] betrayed, corwin-tide, 4/5: Bram lied to Hollis."], charmemory.memories_of(store, "hollis-wren")
     assert made["lines"] == 7 and "memory/facts.md" in made["files"], made
     assert [x["text"] for x in retcon.listing(store)] == ["The brother is Bram."] and retcon.listing(store)[0]["undoable"]
-    assert retcon.replace_line("hurt: corwin's hurt", retcon._pattern("hurt"), "sore") == "hurt: corwin's sore"
+    corwin = retcon._pattern("Corwin")
+    for kept in ("holder: corwin", "links: corwin, brinewick", "characters: corwin, hollis-wren", "locations: corwin",
+                 "quests: corwin", "state_changes: quests.corwin -> done", "## Corwin", "turns: 1-4"):
+        assert retcon.replace_line(kept, corwin, "Bram") == kept, (kept, retcon.replace_line(kept, corwin, "Bram"))
+    assert retcon.replace_line("## Opening", retcon._pattern("Opening"), "Start") == "## Opening"
+    got = retcon.replace_line("relationships: corwin: owes Corwin; bram = Corwin's friend; corwin", corwin, "Bram")
+    assert got == "relationships: corwin: owes Bram; bram = Bram's friend; corwin", got
+    assert retcon.replace_line("when: the day Corwin left", corwin, "Bram") == "when: the day Bram left"
+    for kept, word in (("stats: strength 3, agility 1", "strength"), ("skills: rowing (strength)", "strength"),
+                       ("status: open", "open"), ("status: resolved", "resolved"), ("pinned: true", "true"),
+                       ("rarity: rare", "rare"), ("weight: critical", "critical")):
+        assert retcon.replace_line(kept, retcon._pattern(word), "x1") == kept, kept
+    assert retcon.replace_line("status: open to bribes", retcon._pattern("open"), "closed") == "status: closed to bribes"
+    assert retcon.replace_line("wants: wants more", retcon._pattern("wants"), "needs") == "wants: needs more"
     assert retcon.replace_line("- [T3] hurt, player, 4/5: hurt", retcon._pattern("hurt"), "sore") == \
         "- [T3] hurt, player, 4/5: sore"
     print("2. wording is replaced as whole words, never inside slugs, anchors, links, attribute names or tags")

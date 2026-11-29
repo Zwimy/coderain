@@ -4038,7 +4038,8 @@ they were collected, or while the switch was off, and anything that told the own
 memories, in parts of at most 10 turns and 24,000 characters; a part naming no one on file is noted without a call; answers pass the same checks
 as a fold's (D-087) and are tagged with the part's turns. It runs in the background beside play (read and write under the turn lock, the model
 asked without it, as background folds do, D-077), carries on if the dialog is closed, one story at a time, with a Stop that takes effect between
-parts. A reply the app cannot read, or a model it cannot reach, stops it and says which; what was read is kept.
+parts. A reply the app cannot read, or a model it cannot reach, stops it and says which; what was read is kept. A turn or an edit that arrives
+while a part is being read or written waits that moment, as for a background fold, instead of being told a turn is generating.
 
 **Not automatic.** Each part is a model call. On a local model an automatic sweep would compete with the next turn for the GPU, and on a hosted one
 it would cost money nobody chose to spend.
@@ -4061,7 +4062,11 @@ next summary of old turns could write it straight back.
 **What.** "Change a fact..." in the Memory window takes what is true now. It goes into `memory/author-changes.md`: the writer is told it every turn
 (always kept, so a tiny prompt cannot drop it, and in the stable part of a cached prompt), and so are fold summaries, the arc, a redone summary, a
 memory catch-up and a companion's private chat, each told not to record the older version. Optionally, wording is replaced across the story's
-memory files as whole words, never in slugs, anchors, [[links]], attribute names or memory tags, with a preview of every line first. Each changed
+memory files as whole words, never in slugs, anchors, [[links]], attribute names or memory tags, with a preview of every line first. A "key: value"
+line is changed only when its value is words a reader reads (status text, wants, motivation, the trait fields, traits, triggers, aliases, voice
+lines, when, objectives, and the notes of ties): a re-read before pushing found that a one-word name would have rewritten `holder:`,
+`relationships:` keys and a scene's index of who was there, "strength" a `stats:` line and "open" a thread's `status: open`. Headings with no
+anchor ("## Opening", a hand-written entry named by its title) are left alone. Each changed
 line is noted before any file is written, and **Undo** puts back the lines that still read as the change left them; lines changed since are kept and
 reported. The newest 20 changes (within 2,500 characters) are told. A branch keeps the latest changes even from an older snapshot: they correct the
 story, they are not events in it.

@@ -68,6 +68,9 @@ _cancel = threading.Event()
 # `_turn_active` (a streamed turn holds the lock) tells apart from a second turn.
 _fold_busy = threading.Event()
 _turn_active = threading.Event()
+# The memory catch-up (D-088) also takes the lock only to read or write, for a moment. Set while it holds it, so a request
+# that arrives just then waits for it instead of being told a turn is generating. It blocks no edits (unlike _fold_busy).
+_memory_hold = threading.Event()
 FOLD_WAIT_S = 600      # a fold's write can include planning the next chapter, a model call
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -167,9 +170,15 @@ def _exclusive(edits: bool = True):
         _gen_lock.release()
 
 
+def _held_by_memory() -> bool:
+    """Is the lock held by a background fold or a memory catch-up, reading or writing, rather than by a turn?"""
+    return (_fold_busy.is_set() or _memory_hold.is_set()) and not _turn_active.is_set()
+
+
 def _wait_for_fold_write() -> bool:
-    """When the lock is held by a background fold's write rather than by a turn, wait for it. -> the lock is ours."""
-    return _fold_busy.is_set() and not _turn_active.is_set() and _gen_lock.acquire(timeout=FOLD_WAIT_S)
+    """When the lock is held by a background fold's write or a memory catch-up rather than by a turn, wait for it.
+    -> the lock is ours."""
+    return _held_by_memory() and _gen_lock.acquire(timeout=FOLD_WAIT_S)
 
 
 def _start_background_fold(eng: Engine) -> bool:
@@ -295,7 +304,7 @@ def _stream_generation(slug: str, run):
 
     def gen():
         if not _gen_lock.acquire(blocking=False):
-            waiting = _fold_busy.is_set() and not _turn_active.is_set()
+            waiting = _held_by_memory()
             if waiting:
                 yield _sse({"t": "stage", "text": "Finishing the memory summary"})
             if not (waiting and _wait_for_fold_write()):

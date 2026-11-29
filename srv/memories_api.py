@@ -10,7 +10,7 @@ import threading
 
 from fastapi import APIRouter, HTTPException
 
-from .core import _engine, _gen_lock, _model_error_text
+from .core import _engine, _gen_lock, _memory_hold, _model_error_text
 
 router = APIRouter()
 LOCK_WAIT_S = 600           # for a turn to finish before a part is read or written
@@ -29,9 +29,11 @@ def _status(slug: str) -> dict:
 def _locked(fn):
     if not _gen_lock.acquire(timeout=LOCK_WAIT_S):
         raise TimeoutError("a reply kept the story busy for ten minutes")
+    _memory_hold.set()                  # a request arriving now waits for this moment (core._held_by_memory)
     try:
         return fn()
     finally:
+        _memory_hold.clear()
         _gen_lock.release()
 
 

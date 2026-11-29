@@ -224,6 +224,23 @@ def test_routes():
     assert "could not be reached" in got["run"]["error"] and got["run"]["read"] == 0, got
     print("   an answer the app cannot read, or no model, stops the run, says which, and keeps what was read")
 
+    slug, eng, url = played("Catch hold")
+    real, holding = eng.summarizer.catch_up_step, threading.Event()
+
+    def slow_step():
+        holding.set()
+        time.sleep(1.5)                                     # the lock is held while the part is read
+        return real()
+    eng.summarizer.catch_up_step = slow_step
+    c.post(url)
+    assert holding.wait(5)
+    r = c.put(f"/api/saves/{slug}/world/main", json={"title": "Catch hold", "premise": "A harbour.", "world": ""})
+    assert r.status_code == 200, (r.status_code, r.text)
+    c.post(f"{url}/stop")
+    wait_for(url, "stopped")
+    assert not server.core._memory_hold.is_set()
+    print("   an edit that arrives while a part is being read waits for it")
+
     r = c.put("/api/settings", json={"mode": "local", "memory": {"character_memories": False}})
     assert r.status_code == 200
     r = c.post(url)

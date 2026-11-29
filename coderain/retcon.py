@@ -34,6 +34,11 @@ FOLD_HEAD = "THE AUTHOR HAS CHANGED THESE (true now; do not record the older ver
 _ID_RE = re.compile(r"^r\d{1,6}$")
 _LINE_RE = re.compile(r"^-\s+(?:\[(r\d{1,6})\]\s+)?(.*\S)\s*$")
 _HEADING = re.compile(r"^(##\s+)(.*?)(\s*\{#[^\s{}]+\}\s*)?$")
+# A "key: value" line is a setting the app reads (stats, switches, a holder or a scene's index of slugs, a thread's
+# open/resolved) unless its key is one of these, whose values are words a reader reads. A tie's notes are the third case.
+_ATTR_LINE = re.compile(r"^([a-z][a-z0-9_-]{0,20}):(.*)$")
+_PROSE_ATTRS = frozenset({"status", "when", "wants", "motivation", "strengths", "weaknesses", "personality", "goals",
+                          "traits", "triggers", "aliases", "voice_lines", "objectives"})
 _PROTECT = [re.compile(p) for p in (
     r"\{#[^\s{}]*\}",                                  # an entry's anchor
     r"\[\[[^\]]*\]\]",                                 # a [[type:slug]] link
@@ -87,11 +92,32 @@ def _pattern(old: str) -> re.Pattern:
     return re.compile(r"(?<![\w\-#{/])" + re.escape(old) + r"(?![\w\-}/])", re.IGNORECASE)
 
 
+def _tie_notes(line: str, pattern: re.Pattern, new: str) -> str:
+    """A `relationships:` line with only the notes reworded: each tie's key is the other one's slug (memory.parse_ties)."""
+    def part(p: str) -> str:
+        sep = ":" if ":" in p else "=" if "=" in p else ""
+        if not sep:
+            return p                                   # a tie with no note: only the key
+        key, note = p.split(sep, 1)
+        return key + sep + pattern.sub(lambda _m: new, note)
+    head, value = line.split(":", 1)
+    return head + ":" + ";".join(part(p) for p in value.split(";"))
+
+
 def replace_line(line: str, pattern: re.Pattern, new: str) -> str:
     """`line` with the wording replaced outside the parts that name things for the app."""
     heading = _HEADING.match(line)
     if heading:
-        return heading.group(1) + pattern.sub(lambda _m: new, heading.group(2)) + (heading.group(3) or "")
+        if not heading.group(3):          # no anchor: the title is what names it ("## Opening", a hand-written entry)
+            return line
+        return heading.group(1) + pattern.sub(lambda _m: new, heading.group(2)) + heading.group(3)
+    attr = _ATTR_LINE.match(line)
+    if attr:
+        key = attr.group(1)
+        if key == "relationships":
+            return _tie_notes(line, pattern, new)
+        if key not in _PROSE_ATTRS or (key == "status" and attr.group(2).strip().lower() in ("open", "resolved")):
+            return line
     shielded = sorted((m.span() for p in _PROTECT for m in p.finditer(line)))
     out, at = [], 0
     for a, b in shielded:
