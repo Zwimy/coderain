@@ -21,7 +21,7 @@ import dataclasses
 import re
 from dataclasses import dataclass
 
-from .memory import _HEADING_RE, _real_headings, _unhide, _ZW, Entry, name_key, split_honorific, trigger_hit
+from .memory import _HEADING_RE, _LINK_RE, _real_headings, _unhide, _ZW, Entry, name_key, split_honorific, trigger_hit
 from .templates import FILE_SKELETONS, slugify
 
 FILE = "memory/character-memories.md"
@@ -246,6 +246,27 @@ def named_in(e: Entry, text: str, distinct: dict[str, str]) -> bool:
     return any(slug == e.slug and trigger_hit(w, text) for w, slug in distinct.items())
 
 
+def _plain_names(value, by_slug: dict[str, Entry]) -> str:
+    """A memory in plain words. The model copies the summary's [[type:slug]] links into it, and a memory is read by the
+    writer, which would copy them on into the story."""
+    def name(m: re.Match) -> str:
+        slug = m.group(1)
+        if slug in by_slug:
+            return by_slug[slug].title
+        return "the player" if slug == _PLAYER else slug.replace("-", " ")
+    return _LINK_RE.sub(name, str(value or ""))
+
+
+def _names_player(said: str, player_slugs: set[str]) -> bool:
+    """Does this sentence speak of the player: as "the player", "you", or by their name?"""
+    low = said.lower()
+    if re.search(r"(?<![\w-])(?:player|you|your|yours|yourself)(?![\w-])", low):
+        return True
+    names = {s.replace("-", " ") for s in player_slugs} - {"me", "myself", "self", "protagonist"}
+    names |= {n.split()[0] for n in names if len(n.split()) > 1 and len(n.split()[0]) >= 3}
+    return any(trigger_hit(n, low) for n in names)
+
+
 def collect(items, characters: list[Entry], player_slugs: set[str], text: str,
             start: int, end: int) -> tuple[list[tuple[str, Memory]], list[str]]:
     """The memories a fold of turns start..end may keep, from what its model proposed: ([(slug, Memory)], [why one was
@@ -261,20 +282,26 @@ def collect(items, characters: list[Entry], player_slugs: set[str], text: str,
         if not isinstance(item, dict):
             why.append("one was not an object")
             continue
-        said = _one_line(item.get("what"))
+        said = _one_line(_plain_names(item.get("what"), by_slug))
         if len(said) < 8:
             why.append(f"{said!r:.40} says too little to be a memory")
             continue
         who = resolve(item.get("who"), characters, player_slugs)
+        other = resolve(item.get("with"), characters, player_slugs)
         if who == _PLAYER:
-            continue                            # by design: the player keeps their own history, so this is not a loss
+            if not other or other == _PLAYER:
+                continue                        # by design: the player keeps their own history, so this is not a loss
+            # Between the player and a character, so the character keeps it. The model often files such a thing under the
+            # player; measured, a gift to the player was filed that way every time and lost (D-094).
+            who, other = other, _PLAYER
+        elif other == _PLAYER and not _names_player(said, player_slugs):
+            other = ""                          # "with: player" where the sentence has no player is the model's default
         if not who:
             why.append(f"no single character is called {str(item.get('who'))!r:.40}")
             continue
         if not named_in(by_slug[who], text, distinct):
             why.append(f"{who} is not named in those turns")
             continue
-        other = resolve(item.get("with"), characters, player_slugs)
         if other == who:
             other = ""
         elif other and other != _PLAYER and not named_in(by_slug[other], text, distinct):

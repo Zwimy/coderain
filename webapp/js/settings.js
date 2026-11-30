@@ -258,7 +258,9 @@ export async function renderSettings() {
       <p class="muted">Who hurt, betrayed, helped or loved them, what was promised, what they lost, and what else happened to them,
         including what you did. The memory pass collects it as the story goes, and the writer is told what the characters in
         play remember, so it shapes how they act. See and edit each character's memories under <b>Edit</b> in a story. It is on
-        unless you turn it off. It asks the memory pass for a little more, and has not been measured on a model yet.</p>
+        unless you turn it off. In a test on a small local model (Gemma 4 E4B), about 9 in 10 of the memories it kept were true,
+        but it missed about a third of the things worth remembering, and once got who did what to whom backwards. It did not
+        make the summaries worse. You can correct any memory under <b>Edit</b>.</p>
       <label>
         <input type="checkbox" id="mm-voices" ${st.memory.voice_lines ? "checked" : ""}>
         Match each character's voice

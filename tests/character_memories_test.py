@@ -7,6 +7,8 @@ treated the person who broke their wrist like anyone else.
   1) a fold asks for memories and keeps what passes the checks, tagged with the turns they came from, in their own file
   2) refused: nobody on file by that name, a name two characters share, a character those turns never name, a "with" they
      never name, a non-object, too little said; the player's own are skipped quietly; refusals reach the health log
+ 2b) filed under the player but with a character: that character keeps it (D-094 measured the model doing this to events it
+     was part of); "with: player" is dropped when the sentence has no player; [[links]] become names
   3) a repeat is skipped without a health line; a different person or event is kept; at most 8 per fold, the weightiest
   4) 40 per character: the least weighty, oldest collected line goes first, never an author's line
   5) a later fold that rewrites the card leaves the memories alone; "<!--" in a memory or a note cannot hide other entries;
@@ -141,6 +143,33 @@ def test_refused():
     s._apply_memories({"memories": [mem("nobody", "Someone struck a stranger hard.")]}, [{"text": "I wait."}], 1)
     assert "'nobody'" in health(store), health(store)
     print("2. unknown, shared, unnamed and malformed ones are refused and logged; the player's own are skipped quietly")
+
+
+def test_filed_under_the_player():
+    """2b."""
+    lib, store = story(card("Hollis Wren"), card("Corwin Tide"), turns=TURNS)
+    people = store.entries("characters.md")
+    got, why = charmemory.collect([
+        mem("player", "Hollis gave the player a lantern.", "helped", "hollis-wren"),
+        mem("you", "He let you keep the oar.", "helped", "hollis-wren"),
+        mem("player", "The player waited all night.", other=""),
+        mem("player", "The player thought about the sea.", other="player"),
+        mem("player", "Corwin Tide stole the player's purse.", other="corwin-tide"),
+    ], people, {"you", "player", "mira-vane"}, "Hollis hands you a lantern.", 1, 4)
+    assert [(s, m.other, m.text) for s, m in got] == [
+        ("hollis-wren", "player", "Hollis gave the player a lantern."),
+        ("hollis-wren", "player", "He let you keep the oar.")], got
+    assert why == ["corwin-tide is not named in those turns"], why
+    got, _why = charmemory.collect([
+        mem("hollis-wren", "He watched the ferry sink at the quay."),
+        mem("hollis-wren", "Mira pulled him out of the water."),
+        mem("hollis-wren", "[[char:hollis-wren]] met [[corwin-tide]] by [[loc:salt-market]] and [[player]]."),
+    ], people, {"you", "player", "mira-vane"}, "Hollis and Corwin Tide at the quay with you.", 1, 4)
+    assert [(m.other, m.text) for _s, m in got] == [
+        ("", "He watched the ferry sink at the quay."),
+        ("player", "Mira pulled him out of the water."),
+        ("player", "Hollis Wren met Corwin Tide by salt market and the player.")], got
+    print("2b. what the player is part of is kept by the other one; a stray 'with: player' is dropped; links become names")
 
 
 def test_repeats_and_limits():
@@ -396,7 +425,7 @@ def test_settings_and_rules():
     print("12. the switch is on unless turned off, and the writer rules say how memories are used")
 
 
-for fn in (test_collected, test_refused, test_repeats_and_limits, test_cap, test_card_rewrite_and_safety,
+for fn in (test_collected, test_refused, test_filed_under_the_player, test_repeats_and_limits, test_cap, test_card_rewrite_and_safety,
            test_what_the_writer_sees, test_switch_off, test_undo_and_branch, test_merge, test_editor_routes, test_companion,
            test_settings_and_rules):
     fn()

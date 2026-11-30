@@ -46,7 +46,8 @@ measured on another (D-081).
 
 **Characters forget what happened to them, or how someone treated them**
 - Folds keep status, goals and ties, but a tie's note never changes (D-059) and events fade into the synopsis. Per-character memories, checked
-  by code, shown to the writer beside the cards in play; not measured on a model yet (D-087). Earlier turns are read on request (D-088).
+  by code, shown to the writer beside the cards in play (D-087). Earlier turns are read on request (D-088). Gemma 4 E4B: 92% of kept
+  memories true, one reversed in 38, about a third of events missed after three fixes (D-094).
 
 **One person ends up as two entries**
 - A fold writing a second slug for someone on file: one name is one entry (D-029). Duplicates already made: merged on request, with
@@ -4153,3 +4154,61 @@ checked before its totals are believed.
 totals compare two runs scored by it; they are not comparable with D-034 to D-036's hand-run numbers.
 
 Tests: `soak_looks_test.py`.
+
+
+## D-094: Characters' memories measured on Gemma 4 E4B, and three fixes from the replies (2026-11-30)
+
+**Asked.** "Yes, start those two tests": whether the memories D-087 keeps are right, and whether asking for them makes the summaries or anything
+else worse.
+
+**Method.** `python -m soak memories` (new): ten invented scenes with 17 events a character should remember and 9 traps (threats, a dream, a
+rumour, a lie, a joke, an only-imagined blow), three rounds, each scene folded with memories on and off through the real engine; Gemma 4 E4B
+heretic Q4_K_M, think off, the same server settings as D-079's runs. Code counts the summaries; each of the kept memories was read and labelled
+by hand, and the labels are saved with the run (`model-checks/2026-11-30-gemma-4-e4b-memories/`, not in git). The model check (D-079) ran too,
+against the 27 November run. Predictions and decision rules were written before the first reply. Two short smoke calls came first, to read real
+replies.
+
+**As shipped** (30 summaries a side):
+
+| | |
+|---|---|
+| Memories kept | 38: 29 right, 6 true but minor, 1 reversed, 2 that never happened (92% true) |
+| Events remembered | 27 of 51 (53%) |
+| Summaries the app could read, on / off | 30 of 30 / 30 of 30 |
+| Events the summary itself still carries, on / off | 51 of 51 / 51 of 51 |
+| Entries rewritten, on / off | 96 / 101 |
+| Seconds per summary, on / off (median) | 28.9 / 27.6 |
+| Model check against 27 November | nothing worse by a clear margin (a secret kept 4 of 8 against 5 of 8) |
+
+**Predictions.** Held: at least 75% true (92%); who-did-what errors at most 15% with at least one (1 of 38); traps kept as real at least one and at
+most 10% (2 of 38); at most one memory a summary in the quiet scene (none); every reply readable; summaries readable and their events kept as
+with memories off; entries rewritten within 20%; all 17 model-check checks. **Not held:** at least 60% of events remembered (53%); memories make a
+summary 10 to 40% slower (5%, cheaper than predicted). Not predicted: the scene summary was 10% shorter with memories on. The events-carried
+count had no room to move (every event, both sides); on the scene summary line alone, looked at afterwards: 51 on, 48 off.
+
+**Decision, by the rule set before the run:** reversed, wrong-person and never-happened memories were 3 of 38 (8%, the limit 10%), at least 75% were
+true and the summaries held, so **memories stay on by default.**
+
+**What the replies showed, and three fixes in code** (no change to what the model is sent). Checked by replaying the 30 recorded memory-on replies
+through the app's fold writer (D-039's method): unchanged code kept exactly what the live run kept in all 30 first.
+1. **11 proposals filed under the player were thrown away**, though 10 of them were about something between the player and a character: a lantern a
+   character gave the player (3 rounds of 3), a purse stolen and given back, a character pulled from the water. Now the other character keeps such a
+   memory, with the player.
+2. **"with: player" was the model's default**: 9 of the 38 said it for a sentence with no player in it. It is dropped now unless the sentence speaks
+   of the player (as the player, you, or their name).
+3. **5 of the 38 held `[[type:slug]]` links** copied from the summary, which the writer would have been given as they were. They become names.
+
+**Replayed with the fixes:** 48 kept: 37 right, 7 minor, 1 reversed, 3 never happened (92% true, 8% wrong); events remembered 34 of 51 (67%). Of
+the 10 recovered, 8 are right, 1 minor and 1 part invented ("care for the player's cause"). All nine stray "with: player" were cleared and no right
+one was. **Caveat:** the fixes were made from these replies, so this shows they work on them, not on new ones. A new risk: something the player did
+that a character does not know about (a theft nobody saw), filed under the player, would now reach that character. None of these scenes had one.
+
+**Still wrong, not fixed.** One memory reversed ("Maribel was publicly slapped": Maribel did the slapping). Dessa's dream of Maribel with a knife was
+kept as real twice of three, once with an invented line. Missed: a character throwing another out (0 of 3), a character mocking another's stammer
+(0 of 3), the lost strongbox as a loss (0 of 3), the slap (1 of 3). The kind label is often wrong, never "loved" for a confession of love; the
+writer sees only the sentence. Two memories name the other person only as "her" or "his".
+
+**Next, if wanted.** A line in the request leaving out dreams, plans, threats and rumours, and asking for harm and cruelty between characters. It
+changes what the model is sent, so it needs a new run, predicted first.
+
+Tests: `soak_memories_test.py`, `character_memories_test.py` case 2b.
