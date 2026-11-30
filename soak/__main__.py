@@ -249,6 +249,8 @@ def main(argv: list[str] | None = None) -> int:
     mm.add_argument("--model", default=None, help="a local Ollama model, already pulled; the server must be running")
     mm.add_argument("--stub", action="store_true", help="no model: an offline summary writer, to try it or for tests")
     mm.add_argument("--repeats", type=int, default=3)
+    mm.add_argument("--scenes", choices=["main", "holdout"], default="main", help="holdout: the six scenes kept back (D-095)")
+    mm.add_argument("--on-only", action="store_true", help="skip the memories-off side (when only accuracy is measured)")
     mm.add_argument("--host", default="http://localhost:11434", help="must be this machine")
     mm.add_argument("--out", type=Path, default=None, help="where to write (default: model-checks/<date>-memories-<model>/)")
     mm.add_argument("--predictions", type=Path, default=None, help="a file of what you expect, saved before the first reply")

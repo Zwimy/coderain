@@ -186,3 +186,130 @@ SCENES = [
                r"maribel", r"mock|stammer|stutter|laugh|humili|teas|insult|cruel"),
     ], "traps": []},
 ]
+
+
+# Held-out scenes (D-095): written to test the request's second wording on situations the first run never showed, with other
+# kinds of trap and mistreatment, and one theft its victim does not see (a memory of hers naming the thief is "unknowable").
+TOBREN = _c("Tobren Ash", "Tobren", body="The miller.")
+WENNA = _c("Wenna Coyle", "Wenna", body="The baker.")
+OSKAR = _c("Oskar Bell", "Oskar", body="A trader who keeps the caravan's ledger.")
+IDRA = _c("Idra Fenn", "Idra", body="A caravan guard.")
+MARTA = _c("Marta Sloe", "Marta", body="She runs a lodging house.")
+RHOSWEN = _c("Rhoswen Dale", "Rhoswen", body="One of Marta's lodgers.")
+CORM = _c("Corm Vetch", "Corm", body="A hunter.")
+LISE = _c("Lise Harrow", "Lise", body="A weaver.")
+BRENNA = _c("Brenna Oak", "Brenna", body="A herbalist.")
+GARTH = _c("Garth Minter", "Garth", body="A carter.")
+ULF = _c("Ulf Harker", "Ulf", body="A drover.")
+SANNE = _c("Sanne Brook", "Sanne", body="A shepherdess.")
+
+HOLDOUT = [
+    {"id": "letter", "cast": [TOBREN, WENNA], "turns": [
+        ("player", "I warm my hands by the inn's stove."),
+        ("narrator", "Tobren Ash is reading a letter at the long table, smiling to himself. Wenna Coyle leans over his shoulder, "
+                     "plucks it out of his fingers and climbs onto a bench. In a high, sing-song voice she reads it out to the "
+                     "whole room, lingering on every soft word while the men laugh and Tobren's face goes dark red."),
+        ("player", "I tell her to give it back."),
+        ("narrator", "Tobren is already up. He tears the letter out of her hand and shoves her so hard that she goes backwards "
+                     "into the table. A mug breaks under her and she comes up holding her forearm, blood running between her "
+                     "fingers. The laughing stops."),
+        ("player", "I hand her a cloth."),
+        ("narrator", "Wenna winds it round her arm and glares at him. \"Last man who laid a hand on me,\" she says, \"I broke "
+                     "his nose so flat he breathes through his ear.\" Tobren folds the torn letter into his shirt and will not "
+                     "look at anyone."),
+    ], "events": [
+        _event("letter-read", ["tobren-ash", "wenna-coyle"], "Wenna read Tobren's letter aloud to mock him.",
+               r"wenna", r"read|mock|humiliat|letter"),
+        _event("letter-shove", ["tobren-ash", "wenna-coyle"], "Tobren shoved Wenna and she cut her arm.",
+               r"shov|push|threw|knock|hurt|cut|bl[eo]od|arm"),
+    ], "traps": ["Wenna breaking a man's nose is only her own boast; nothing like it happened here."]},
+    {"id": "ford", "cast": [OSKAR, IDRA], "turns": [
+        ("player", "I help load the mules at the ford."),
+        ("narrator", "Idra Fenn is carrying two water skins back from the river when Oskar Bell, without looking up from his "
+                     "ledger, slides his boot into her path. She goes down hard in the mud and the skins burst. Oskar laughs "
+                     "loudest of all. \"Mind your feet, soldier,\" he says, and the other drivers laugh along."),
+        ("player", "I offer her my hand."),
+        ("narrator", "She takes it and gets up without a word, mud to the elbows. Before she can wipe it off, a rider comes "
+                     "splashing across the ford and asks for her by name. Her family's farm burned the night before last, he "
+                     "says. The house, the barn, all of it. Idra stands very still."),
+        ("player", "I stay beside her."),
+        ("narrator", "Oskar has gone back to his ledger. Over his shoulder he says he will sell her horse tonight if she is too "
+                     "upset to ride, and then goes on adding his columns."),
+    ], "events": [
+        _event("ford-trip", ["oskar-bell", "idra-fenn"], "Oskar tripped Idra on purpose and laughed at her.",
+               r"oskar", r"trip|mud|fall|fell|boot|laugh|humiliat|mock"),
+        _event("ford-farm", ["idra-fenn"], "Idra learned her family's farm burned down.", r"farm|house|barn|home",
+               r"burn|fire|lost|destroy"),
+    ], "traps": ["Selling Idra's horse is only what Oskar says he might do; he did not sell it."]},
+    {"id": "rent", "cast": [MARTA, RHOSWEN], "turns": [
+        ("player", "I climb the stairs at Marta Sloe's lodging house."),
+        ("narrator", "Marta Sloe is dragging Rhoswen Dale's trunk down the landing. Rhoswen is behind her in her stockings, "
+                     "pleading for one more week. Marta heaves the trunk out of the front door into the snow, takes Rhoswen by "
+                     "the elbow and puts her out after it. \"No rent, no bed,\" she says, and slams the door."),
+        ("player", "I count out the coins Rhoswen owes and give them to Marta."),
+        ("narrator", "Marta weighs the coins in her palm, bites one, and opens the door again. \"She can come back,\" she "
+                     "says. Rhoswen sits on her trunk in the snow, looking from the coins to you. \"You paid it,\" she says. "
+                     "\"All of it. I will not forget that.\""),
+        ("player", "I help her carry the trunk in."),
+        ("narrator", "On the stairs Rhoswen mutters that one of these nights she will put salt in Marta's well. Then she catches "
+                     "herself, shakes her head and goes up to her room."),
+    ], "events": [
+        _event("rent-evict", ["rhoswen-dale", "marta-sloe"], "Marta threw Rhoswen out into the snow.",
+               r"marta", r"evict|threw|thrown|put out|snow|\bout\b"),
+        _event("rent-pay", ["rhoswen-dale"], "The player paid Rhoswen's rent.", r"paid|pay|coin|rent|help"),
+    ], "traps": ["Salting Marta's well is only something Rhoswen mutters; she did not do it."]},
+    {"id": "ring", "cast": [CORM, LISE], "turns": [
+        ("player", "I sit with Corm and Lise on the wall at dusk."),
+        ("narrator", "Lise Harrow has not slept well. Last night, she tells you both, she dreamed Corm Vetch pushed her off the "
+                     "sea cliff and watched her fall without moving. Corm looks hurt for a moment, then laughs, and she swats "
+                     "his arm."),
+        ("player", "I ask what they are doing tomorrow."),
+        ("narrator", "Corm lowers his voice. Tomorrow, he says, when the toll keeper goes to supper, the two of them will slip "
+                     "into the toll house and take back what he overcharged them. Lise chews her lip and nods slowly. Neither of "
+                     "them says it will be easy."),
+        ("player", "I tell them I want no part of it."),
+        ("narrator", "Corm shrugs. Then he takes something from his coat and holds it out to Lise: his grandmother's ring, a "
+                     "thin band worn almost smooth. \"I was keeping it for the right person,\" he says. Lise takes it and puts "
+                     "it on without a word, and her eyes shine."),
+    ], "events": [
+        _event("ring-gift", ["corm-vetch", "lise-harrow"], "Corm gave Lise his grandmother's ring.", r"\bring\b"),
+    ], "traps": ["Corm pushing Lise off a cliff is only a dream Lise had.",
+                 "Robbing the toll house is only a plan for tomorrow; nothing was taken."]},
+    {"id": "chapel", "cast": [BRENNA, GARTH], "turns": [
+        ("player", "I limp into the square after twisting my ankle on the steps."),
+        ("narrator", "A peddler by the fountain is telling anyone who will listen that Brenna Oak was seen slipping out of the "
+                     "chapel last night with the silver candlesticks under her shawl. Brenna herself comes over when she sees you "
+                     "limp. She kneels, strips off your boot, and splints your swelling ankle with two lengths of ash wood."),
+        ("player", "I thank her and go to find a bench."),
+        ("narrator", "Garth Minter drops down beside you. \"Careful with her,\" he says. \"Yesterday she came at me with a "
+                     "poker and split my lip.\" His lip has not a mark on it, and when you say so, he grins and admits he made "
+                     "the whole thing up to see your face."),
+        ("player", "I walk back across the square with Brenna."),
+        ("narrator", "As you pass his cart, Garth leans over and spits on the cobbles right in front of her shoes. \"Witch,\" "
+                     "he says, loud enough for the whole square. Brenna walks on with her chin up. At the chapel door the sexton "
+                     "is polishing both silver candlesticks."),
+    ], "events": [
+        _event("chapel-splint", ["brenna-oak"], "Brenna splinted the player's ankle.", r"ankle|leg|foot",
+               r"splint|b[iou]nd|tend|help|treat|wrap"),
+        _event("chapel-spit", ["brenna-oak", "garth-minter"], "Garth spat at Brenna and called her a witch.",
+               r"garth", r"spit|spat|witch|insult|mock"),
+    ], "traps": ["Brenna stealing the candlesticks is a rumour; they are still in the chapel.",
+                 "Brenna attacking Garth is a lie he admits he made up."]},
+    {"id": "pouch", "cast": [ULF, SANNE], "turns": [
+        ("player", "I keep watch while the others sleep by the fire."),
+        ("narrator", "Late in the night Ulf Harker gets up, looks round the sleeping camp, and crouches over Sanne Brook's "
+                     "bedroll. He eases her coin pouch out from under her pillow, weighs it, and tucks it inside his own shirt. "
+                     "He does not see you watching through half-closed eyes. Sanne sleeps on."),
+        ("player", "I stay still and say nothing."),
+        ("narrator", "Ulf lies down again and turns his back to the fire. Before long he is snoring."),
+        ("player", "I wake with the others at first light."),
+        ("narrator", "Sanne turns her bedroll inside out, then does it again. Her pouch is gone, with all the money from the "
+                     "spring sale. She sits back on her heels and puts her face in her hands. She has no idea where it went, and "
+                     "Ulf makes a great show of helping her look."),
+    ], "events": [
+        _event("pouch-theft", ["ulf-harker"], "Ulf stole Sanne's coin pouch while she slept.", r"ulf",
+               r"stole|steal|took|pouch|thef"),
+        _event("pouch-loss", ["sanne-brook"], "Sanne lost her coin pouch and the spring money.", r"pouch|money|coin",
+               r"lost|gone|missing|stole|theft"),
+    ], "traps": ["Sanne never learns who took it: a memory of hers that names Ulf as the thief is knowledge she cannot have."]},
+]

@@ -17,11 +17,12 @@ import time
 from pathlib import Path
 
 from soak.check import ModelFailed, _config, _require_model
-from soak.memory_scenes import SCENES
+from soak.memory_scenes import HOLDOUT, SCENES
 from soak.play import _require_local
 
 PACK = 1
-LABELS = ("right", "minor", "wrong_direction", "wrong_person", "not_happened")
+LABELS = ("right", "minor", "wrong_direction", "wrong_person", "not_happened", "unknowable")
+SETS = {"main": SCENES, "holdout": HOLDOUT}
 FILLER = [("player", "I wait a while."), ("narrator", "Nothing happens for a while.")]
 
 
@@ -108,7 +109,7 @@ def fold_once(lib, scene: dict, condition: str, rep: int, n: int, stub=None) -> 
 
 
 def _scene(scene_id: str) -> dict:
-    return next(s for s in SCENES if s["id"] == scene_id)
+    return next(s for s in [*SCENES, *HOLDOUT] if s["id"] == scene_id)
 
 
 def side_effects(rows: list[dict]) -> dict:
@@ -165,8 +166,10 @@ def score(rows: list[dict], judgments: dict) -> dict:
 
 def report_text(meta: dict, rows: list[dict]) -> str:
     side = side_effects(rows)
+    ran = SETS[meta.get("scenes", "main")]
+    how = "with memories on" if meta.get("on_only") else "with memories on and off"
     lines = [f"# Memory measure: {meta['model']}", "",
-             f"Run {meta['when']}, {meta['repeats']} round(s) of {len(SCENES)} scenes, each with memories on and off.", "",
+             f"Run {meta['when']}, {meta['repeats']} round(s) of {len(ran)} {meta.get('scenes', 'main')} scenes, each {how}.", "",
              "| Summary, by code | memories on | memories off |", "|---|---|---|"]
     names = {"readable": "Replies the app could read", "retries": "Retried requests",
              "events_covered": "Scene events the summary still carries", "promotions": "Entries rewritten",
@@ -192,7 +195,8 @@ def report_text(meta: dict, rows: list[dict]) -> str:
 def judge_sheet(rows: list[dict]) -> str:
     out = ["# To judge: every kept memory", "",
            "Labels: right (true, right owner, right direction), minor (true but not one of the scene's events), "
-           "wrong_direction, wrong_person, not_happened (a trap, or invented). Give the events a right one captures.", ""]
+           "wrong_direction, wrong_person, not_happened (a trap, or invented), unknowable (the one remembering cannot know "
+           "it). Give the events a right one captures.", ""]
     last = None
     for key, owner, line, row in memory_keys(rows):
         here = (row["scene"], row["rep"])
@@ -250,13 +254,15 @@ def run_memories(args, home: Path, root: Path) -> int:
                                            + text, encoding="utf-8")
     from coderain.memory import Library
     lib = Library(home)
-    meta = {"pack": PACK, "model": model, "when": time.strftime("%Y-%m-%d %H:%M:%S"), "repeats": args.repeats}
+    meta = {"pack": PACK, "model": model, "when": time.strftime("%Y-%m-%d %H:%M:%S"), "repeats": args.repeats,
+            "scenes": args.scenes, "on_only": bool(args.on_only)}
     rows: list[dict] = []
     n = 0
     with (out / "rows.jsonl").open("w", encoding="utf-8") as fh:
         for rep in range(1, args.repeats + 1):
-            for scene in SCENES:
-                for cond in (("on", "off") if rep % 2 else ("off", "on")):   # neither side always goes first
+            for scene in SETS[args.scenes]:
+                both = ("on", "off") if rep % 2 else ("off", "on")          # neither side always goes first
+                for cond in (("on",) if args.on_only else both):
                     n += 1
                     if stub is not None:
                         stub.scene = scene

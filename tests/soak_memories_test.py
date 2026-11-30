@@ -25,12 +25,15 @@ from coderain.memory import Library                                            #
 from soak.check import _config                                                 # noqa: E402
 from soak.check import ModelFailed                                           # noqa: E402
 from soak.memories import SCENES, StubFolder, covered, durable_text, fold_once, memory_keys, score   # noqa: E402
+from soak.memory_scenes import HOLDOUT                                        # noqa: E402
 
 
 def test_scenes():
     """1."""
-    assert len({s["id"] for s in SCENES}) == len(SCENES) >= 10
-    for s in SCENES:
+    both = [*SCENES, *HOLDOUT]
+    assert len({s["id"] for s in both}) == len(both) and len(SCENES) >= 10 and len(HOLDOUT) == 6
+    assert sum(len(s["events"]) for s in HOLDOUT) == 11 and all(s["traps"] for s in HOLDOUT)
+    for s in both:
         assert [r for r, _t in s["turns"]] == ["player", "narrator"] * 3, s["id"]
         slugs = {c["slug"] for c in s["cast"]}
         for e in s["events"]:
@@ -130,6 +133,17 @@ def test_command():
     (out / "judgments.json").write_text(json.dumps({k: {"label": "minor"} for k, *_ in memory_keys(rows)}), encoding="utf-8")
     r = subprocess.run([*run, "--score", str(out)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0 and '"precision": 1.0' in r.stdout and '"captured": 0' in r.stdout, r.stdout + r.stderr[-500:]
+    held = WORK / "held"
+    r = subprocess.run([*run, "--stub", "--repeats", "1", "--scenes", "holdout", "--on-only", "--out", str(held)], cwd=ROOT,
+                       env=env, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-1500:]
+    rows = [json.loads(x) for x in (held / "rows.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [(x["scene"], x["condition"]) for x in rows] == [(s["id"], "on") for s in HOLDOUT], rows[:3]
+    assert "6 holdout scenes, each with memories on." in (held / "report.md").read_text(encoding="utf-8")
+    (held / "judgments.json").write_text(json.dumps({k: {"label": "unknowable"} for k, *_ in memory_keys(rows)}),
+                                         encoding="utf-8")
+    r = subprocess.run([*run, "--score", str(held)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and '"precision": 0.0' in r.stdout, r.stdout + r.stderr[-500:]
     r = subprocess.run(run, cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
     assert r.returncode == 3 and "give --model" in r.stdout, (r.returncode, r.stdout[-300:])
     print("5. the command folds every scene both ways, saves predictions first, and scores a judged run")
