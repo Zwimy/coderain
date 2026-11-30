@@ -179,6 +179,10 @@ def test_filed_under_the_player():
         [mem("hollis-wren", "[[Hollis Wren]] met [[ corwin tide ]] at the [[Old Salt Market]] with [[the player]].")],
         people, {"you", "player"}, "Hollis and Corwin Tide meet.", 1, 4)
     assert [m.text for _s, m in got] == ["Hollis Wren met Corwin Tide at the Old Salt Market with the player."], got
+    got, _why = charmemory.collect(
+        [mem("hollis-wren", "The [[the player]] pulled him out of the [[the Deep]].", other="player")],
+        people, {"you", "player"}, "Hollis at the water.", 1, 4)
+    assert [m.text for _s, m in got] == ["The player pulled him out of the Deep."], got
     # D-095: filed under the player, these are the player's own after all: the player only saw or heard them, or the
     # sentence speaks of neither of the two. Each comes with one that stays between them.
     stays = ["The player watched over Hollis all night.", "Hollis was robbed in the night.",

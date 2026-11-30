@@ -265,7 +265,8 @@ def _plain_names(value, by_slug: dict[str, Entry]) -> str:
         if slug == _PLAYER or name_key(inside) == "the player":
             return "the player"
         return inside.replace("-", " ") if inside == slug else inside       # a slug loses its hyphens; words stay as written
-    return _MEMORY_LINK_RE.sub(name, str(value or ""))
+    said = _MEMORY_LINK_RE.sub(name, str(value or ""))
+    return re.sub(r"\b(the)\s+the\b", r"\1", said, flags=re.I)          # "the [[the player]]" would read "the the player"
 
 
 def _player_names(player_slugs: set[str]) -> set[str]:
