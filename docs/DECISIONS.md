@@ -48,6 +48,9 @@ measured on another (D-081).
 - Folds keep status, goals and ties, but a tie's note never changes (D-059) and events fade into the synopsis. Per-character memories, checked
   by code, shown to the writer beside the cards in play (D-087). Earlier turns are read on request (D-088). Gemma 4 E4B: 92% of kept
   memories true, one reversed in 38, about a third of events missed after three fixes (D-094).
+- A request that leaves out dreams, plans, threats and rumours and asks for cruelty between characters, predicted first and tried on scenes
+  kept back, held all 12 predictions: 97% of 102 true against 86% of 83, none reversed, 18 of 27 mistreatments against 6. What the player
+  only watched is no longer given to the one watched (D-095).
 
 **One person ends up as two entries**
 - A fold writing a second slug for someone on file: one name is one entry (D-029). Duplicates already made: merged on request, with
@@ -4212,3 +4215,71 @@ writer sees only the sentence. Two memories name the other person only as "her" 
 changes what the model is sent, so it needs a new run, predicted first.
 
 Tests: `soak_memories_test.py`, `character_memories_test.py` case 2b.
+
+
+## D-095: A memory request that leaves out what did not happen and asks for cruelty, tried on scenes kept back (2026-11-30)
+
+**Asked.** "Yes, go ahead", to the change D-094 named next, with a new run predicted first.
+
+**Change.** The memory request (the catch-up uses the same words) now asks only for things that "actually happened in THESE TURNS", names being
+struck, mocked, humiliated, thrown out, robbed or given something, asks for what characters did to each other, and adds: "Leave out whatever did
+not happen: a dream, a wish, a plan, a threat that was not carried out, a rumour, a boast or a lie told as true." Nothing else.
+
+**Method.** Six new scenes with 11 events (6 of them mistreatment) and their own traps were written and committed before the new wording
+(`--scenes holdout`). Gemma 4 E4B as in D-094, three rounds, memories on: the six new scenes with the old request and with the new, and the ten
+D-094 scenes with the new, against D-094's replies as D-094's fixes keep them. All kept memories of the four sets were shuffled within their
+scene with the set hidden, then labelled by hand (one judge); the same judge's two labellings of D-094's set agreed on all 48. An event counts
+as remembered only when a memory states it, with who did it. Predictions and a decision rule were written first.
+
+**As run:**
+
+| | Six new, old | Six new, new | Ten, old | Ten, new |
+|---|---|---|---|---|
+| Memories kept | 37 | 48 | 48 | 57 |
+| Right / true but minor | 20 / 8 | 27 / 17 | 37 / 7 | 44 / 12 |
+| Reversed | 2 | 0 | 1 | 0 |
+| Never happened | 5 | 2 | 3 | 1 |
+| Known to someone who could not know it | 2 | 2 | 0 | 0 |
+| True | 76% | 92% | 92% | 98% |
+| Events remembered | 18 of 33 | 24 of 33 | 34 of 51 | 41 of 51 |
+| Mistreatment remembered | 5 of 18 | 10 of 18 | 1 of 9 | 8 of 9 |
+| Seconds per summary (median) | 31.3 | 30.2 | 29.0 | 30.7 |
+
+Every reply was readable and every summary carried every event, in all four.
+
+**Predictions: all 12 held.** On the new scenes, against the old request: never-happened plus impossible knowledge no higher (4 against 7), at
+least 3 more mistreatments remembered (10 against 5), events no lower (24 against 18), no more reversed (0 against 2), time within 15%, every
+reply readable. On the ten: at most 1 never happened (1), at least 4 of 9 mistreatments (8), at least 36 of 51 events (41), at least 90% true
+(98%) with at most 2 reversed (none), at most one memory a summary in the quiet scene (2 over 3), every reply readable with at least 46 of 51
+events in the summaries (51). **By the decision rule set before the run, the new request is kept.**
+
+**What it costs.** More trivial memories (true but minor on the new scenes, 8 to 17), and the quiet scene, which kept none before, now keeps two
+about being served stew. Some events fell: a character binding a hurt wrist from 3 of 3 to 1 (twice the model listed her spoken warning in
+that turn instead), three others by one each. Still weak: being put out into the snow 1 of 3, being mocked with one's own letter 1 of 3, a theft
+from a sleeper 0 of 3 either way.
+
+**Impossible knowledge, traced, and fixed in code.** All four such memories were in the scene where a character is robbed asleep. One the model
+filed that way itself. Three came from D-094's move of memories filed under the player, as its caveat said might happen: "The player witnessed
+Ulf Harker steal..." (twice) went to Ulf, and "The theft of the coin pouch by Ulf Harker at night." to the one robbed. Of the 44 memories that
+move made in the four runs, 25 were right, 13 minor, 3 never happened and these 3. Now a memory filed under the player is not moved when it says
+the player only watched or heard, or when it names neither the player nor that character. Also fixed: D-094's link rule missed names with spaces
+(`[[Rhoswen Dale]]`, 3 memories), and the wider rule then wrote "the the player" until that was fixed too.
+
+**Replayed with these fixes**, all four runs: five memories went (those three and two minor "the player witnessed" lines), none of them right,
+and no brackets are left.
+
+| | Six new, old | Six new, new | Ten, old | Ten, new |
+|---|---|---|---|---|
+| Memories kept | 35 | 46 | 48 | 56 |
+| True | 77% | 96% | 92% | 98% |
+| Events remembered | 18 of 33 | 24 of 33 | 34 of 51 | 41 of 51 |
+
+Both sets together, old request against new: 83 against 102 memories kept, 86% against 97% true, 3 against none reversed, 52 against 65 of 84
+events (62% against 77%), 6 against 18 of 27 mistreatments.
+
+**Limits.** One model; short invented scenes; one judge. The six new scenes were written knowing what the new wording would ask for, so their
+traps test it directly. The two guards were made from these replies, so the replay shows they work on them, not on new ones. Code cannot see the
+case where the model itself files under a character what they could not know ("Sanne Brook was robbed of her life savings by Ulf Harker", though
+she slept): it stays possible, and the Edit box is where to correct it.
+
+Tests: `soak_memories_test.py`, `character_memories_test.py` cases 1 and 2b.
