@@ -23,6 +23,7 @@ os.environ["CODERAIN_HOME"] = str(WORK / "home")
 
 from coderain.memory import Library                                            # noqa: E402
 from soak.check import _config                                                 # noqa: E402
+from soak.check import ModelFailed                                           # noqa: E402
 from soak.memories import SCENES, StubFolder, covered, durable_text, fold_once, memory_keys, score   # noqa: E402
 
 
@@ -36,6 +37,8 @@ def test_scenes():
             assert set(e["people"]) <= slugs, (s["id"], e["people"])
             assert covered(e, e["says"]), (e["id"], "its own patterns miss its own wording")
     assert sum(len(s["events"]) for s in SCENES) == 17 and any(not s["events"] for s in SCENES)
+    bind = next(e for s in SCENES for e in s["events"] if e["id"] == "quay-bind")
+    assert not covered(bind, "Ottoline stood by."), "one pattern of two counted as the event"
     print("1. the scenes are six turns each, and every event's patterns match its own wording")
 
 
@@ -69,7 +72,17 @@ def test_fold():
     assert all(on["covered"].values()) and len(on["covered"]) == 2
     off = fold_once(lib, scene, "off", 1, 2, stub_for(scene))
     assert off["kept"] == {} and '"memories"' not in json.dumps(off["obj"]), off
-    print("3. on, the fold asks for memories and keeps them with their turns; off, it asks for none")
+    class Down(StubFolder):
+        def stream(self, messages, **k):
+            raise ConnectionError("gone")
+            yield ""
+
+    try:
+        fold_once(lib, scene, "on", 1, 3, Down())
+        raise AssertionError("a failed model call was recorded as a summary")
+    except ModelFailed:
+        pass
+    print("3. on, the fold asks for memories and keeps them with their turns; off, it asks for none; a failed call stops it")
 
 
 def test_score():
@@ -80,7 +93,7 @@ def test_score():
             {"scene": "slap", "rep": 1, "condition": "off", "kept": {}, "health": []}]
     keys = [k for k, *_ in memory_keys(rows)]
     assert keys == ["slap/1/hollis-wren/0", "slap/1/hollis-wren/1", "slap/1/maribel-voss/0"], keys
-    judged = {keys[0]: {"label": "right", "events": ["slap-slap"]}, keys[1]: {"label": "wrong_direction"},
+    judged = {keys[0]: {"label": "right", "events": ["slap-slap"]}, keys[1]: {"label": "wrong_direction", "events": ["slap-out"]},
               keys[2]: {"label": "right", "events": ["slap-slap"]}}
     got = score(rows, judged)
     assert (got["kept"], got["right"], got["wrong_direction"], got["precision"]) == (3, 2, 1, 0.667), got
