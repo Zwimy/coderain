@@ -21,7 +21,7 @@ import dataclasses
 import re
 from dataclasses import dataclass
 
-from .memory import _HEADING_RE, _LINK_RE, _real_headings, _unhide, _ZW, Entry, name_key, split_honorific, trigger_hit
+from .memory import _HEADING_RE, _real_headings, _unhide, _ZW, Entry, name_key, split_honorific, trigger_hit
 from .templates import FILE_SKELETONS, slugify
 
 FILE = "memory/character-memories.md"
@@ -40,6 +40,14 @@ _LINE_RE = re.compile(r"^\[T(\d+)(?:\s*-\s*(\d+))?\]\s+([a-z]+)(?:\s*,\s*([a-z0-
 _FILLER = frozenset({"the", "a", "an", "to", "of", "and", "in", "on", "at", "by", "with", "for", "from", "his", "her", "their",
                      "its", "was", "is", "had", "has", "that", "this"})
 _PLAYER = "player"
+# Links in a memory: "[[hollis-wren]]", "[[char:hollis-wren]]" and "[[Hollis Wren]]". Wider than the engine's own link
+# pattern, which takes no spaces: the model brackets whole names too, and D-095's blind check found memories keeping them.
+_MEMORY_LINK_RE = re.compile(r"\[\[(?:[a-z-]+:)?\s*([^\[\]\n]+?)\s*\]\]")
+# What only the player saw is the player's own: the one watched may never know it. D-095 found "The player witnessed Ulf
+# Harker steal..." given to Ulf. "watched over", "watched after" and "watched out for" are care, so they are not watching.
+_WATCHED = (r"(?:\s+(?:had|has|have|\w+ly)){0,3}\s+(?:witness(?:es|ed)?|watch(?:es|ed)?(?!\s+(?:over|after|out)\b)"
+            r"|overh(?:ears?|eard))\b")
+_SEEN_BY = r"\b(?:witnessed|watched|overheard|seen)\s+by\s+(?:the\s+)?"
 
 
 @dataclass(frozen=True)
@@ -250,11 +258,20 @@ def _plain_names(value, by_slug: dict[str, Entry]) -> str:
     """A memory in plain words. The model copies the summary's [[type:slug]] links into it, and a memory is read by the
     writer, which would copy them on into the story."""
     def name(m: re.Match) -> str:
-        slug = m.group(1)
+        inside = m.group(1)
+        slug = slugify(inside)
         if slug in by_slug:
             return by_slug[slug].title
-        return "the player" if slug == _PLAYER else slug.replace("-", " ")
-    return _LINK_RE.sub(name, str(value or ""))
+        if slug == _PLAYER or name_key(inside) == "the player":
+            return "the player"
+        return inside.replace("-", " ") if inside == slug else inside       # a slug loses its hyphens; words stay as written
+    return _MEMORY_LINK_RE.sub(name, str(value or ""))
+
+
+def _player_names(player_slugs: set[str]) -> set[str]:
+    """The protagonist's own name, and its first word."""
+    names = {s.replace("-", " ") for s in player_slugs} - {"me", "myself", "self", "protagonist"}
+    return names | {n.split()[0] for n in names if len(n.split()) > 1 and len(n.split()[0]) >= 3}
 
 
 def _names_player(said: str, player_slugs: set[str]) -> bool:
@@ -262,9 +279,24 @@ def _names_player(said: str, player_slugs: set[str]) -> bool:
     low = said.lower()
     if re.search(r"(?<![\w-])(?:player|you|your|yours|yourself)(?![\w-])", low):
         return True
-    names = {s.replace("-", " ") for s in player_slugs} - {"me", "myself", "self", "protagonist"}
-    names |= {n.split()[0] for n in names if len(n.split()) > 1 and len(n.split()[0]) >= 3}
-    return any(trigger_hit(n, low) for n in names)
+    return any(trigger_hit(n, low) for n in _player_names(player_slugs))
+
+
+def _only_watched(said: str, player_slugs: set[str]) -> bool:
+    """Does this sentence say the player merely saw or heard something?"""
+    names = sorted({_PLAYER, "you", *_player_names(player_slugs)}, key=len, reverse=True)
+    player = r"(?<![\w-])(?:" + "|".join(map(re.escape, names)) + r")(?![\w-])"
+    low = said.lower()
+    return bool(re.search(player + _WATCHED, low) or re.search(_SEEN_BY + player, low))
+
+
+def _between_them(said: str, other: Entry, distinct: dict[str, str], player_slugs: set[str]) -> bool:
+    """May a memory the model filed under the player be kept by `other` instead? Only when it can be something they both
+    lived through: not the player merely watching, and not a sentence that speaks of neither of them (D-095 found "The
+    theft of the coin pouch by Ulf Harker at night." given to the one robbed asleep, who then knew the thief)."""
+    if _only_watched(said, player_slugs):
+        return False
+    return _names_player(said, player_slugs) or named_in(other, said.lower(), distinct)
 
 
 def collect(items, characters: list[Entry], player_slugs: set[str], text: str,
@@ -289,7 +321,7 @@ def collect(items, characters: list[Entry], player_slugs: set[str], text: str,
         who = resolve(item.get("who"), characters, player_slugs)
         other = resolve(item.get("with"), characters, player_slugs)
         if who == _PLAYER:
-            if not other or other == _PLAYER:
+            if not other or other == _PLAYER or not _between_them(said, by_slug[other], distinct, player_slugs):
                 continue                        # by design: the player keeps their own history, so this is not a loss
             # Between the player and a character, so the character keeps it. The model often files such a thing under the
             # player; measured, a gift to the player was filed that way every time and lost (D-094).

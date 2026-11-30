@@ -8,7 +8,9 @@ treated the person who broke their wrist like anyone else.
   2) refused: nobody on file by that name, a name two characters share, a character those turns never name, a "with" they
      never name, a non-object, too little said; the player's own are skipped quietly; refusals reach the health log
  2b) filed under the player but with a character: that character keeps it (D-094 measured the model doing this to events it
-     was part of); "with: player" is dropped when the sentence has no player; [[links]] become names
+     was part of), but not what the player only saw or heard, nor a sentence naming neither of them (D-095: each had given a
+     character knowledge they could not have); "with: player" is dropped when the sentence has no player; [[links]], also
+     around names with spaces, become names
   3) a repeat is skipped without a health line; a different person or event is kept; at most 8 per fold, the weightiest
   4) 40 per character: the least weighty, oldest collected line goes first, never an author's line
   5) a later fold that rewrites the card leaves the memories alone; "<!--" in a memory or a note cannot hide other entries;
@@ -173,7 +175,24 @@ def test_filed_under_the_player():
         ("", "He watched the ferry sink at the quay."),
         ("player", "Mira pulled him out of the water."),
         ("player", "Hollis Wren met Corwin Tide by salt market and the player.")], got
-    print("2b. what the player is part of is kept by the other one; a stray 'with: player' is dropped; links become names")
+    got, _why = charmemory.collect(
+        [mem("hollis-wren", "[[Hollis Wren]] met [[ corwin tide ]] at the [[Old Salt Market]] with [[the player]].")],
+        people, {"you", "player"}, "Hollis and Corwin Tide meet.", 1, 4)
+    assert [m.text for _s, m in got] == ["Hollis Wren met Corwin Tide at the Old Salt Market with the player."], got
+    # D-095: filed under the player, these are the player's own after all: the player only saw or heard them, or the
+    # sentence speaks of neither of the two. Each comes with one that stays between them.
+    stays = ["The player watched over Hollis all night.", "Hollis was robbed in the night.",
+             "You carried the trunk back for him.", "Mira watched out for Hollis on the road."]
+    own = ["The player witnessed Hollis take the coins.", "The player had quietly watched Hollis sleep.",
+           "Player overheard Hollis planning to leave.", "Hollis was seen by the player at the quay.",
+           "Mira Vane witnessed Hollis open the strongbox.", "Mira watches Hollis count the money.",
+           "The theft of the purse in the night."]
+    for what, kept in [(w, True) for w in stays] + [(w, False) for w in own]:
+        got, why = charmemory.collect([mem("player", what, "happened", "hollis-wren")], people,
+                                      {"you", "player", "mira-vane"}, "Hollis waits.", 1, 4)
+        assert ([(s, m.text) for s, m in got] == ([("hollis-wren", what)] if kept else [])) and why == [], (what, got, why)
+    print("2b. what the player is part of is kept by the other one, not what the player only saw; a stray 'with: player' is "
+          "dropped; links become names")
 
 
 def test_repeats_and_limits():
