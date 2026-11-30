@@ -1,5 +1,6 @@
 """python -m soak audit SAVE_DIR [--fixture NAME] [--out DIR]
    python -m soak looks SAVE_DIR [--out DIR]            (the looks a story itself establishes, against the canon ledger)
+   python -m soak memories --model NAME [--out DIR]     (are characters' memories right; what they cost the summary)
    python -m soak scribe --model NAME --out DIR [--provider ollama|openai|openrouter]
    python -m soak gate SAVE_DIR --fixture NAME --out DIR [--model NAME]
    python -m soak check --model NAME            (the prompts to run when you switch models, soak/check.py)
@@ -243,6 +244,15 @@ def main(argv: list[str] | None = None) -> int:
     ck.add_argument("--predict", action="append", default=[], metavar="CHECK=WORD",
                     help="what you expect, before the run: better, worse, same or not-worse. Saved before the first reply, and the "
                          "report says which held. Repeatable, e.g. keeps_quiet=not-worse (a wrong name lists the checks)")
+    mm = sub.add_parser(
+        "memories", help="fold invented scenes with characters' memories on and off, on a local model (D-094)")
+    mm.add_argument("--model", default=None, help="a local Ollama model, already pulled; the server must be running")
+    mm.add_argument("--stub", action="store_true", help="no model: an offline summary writer, to try it or for tests")
+    mm.add_argument("--repeats", type=int, default=3)
+    mm.add_argument("--host", default="http://localhost:11434", help="must be this machine")
+    mm.add_argument("--out", type=Path, default=None, help="where to write (default: model-checks/<date>-memories-<model>/)")
+    mm.add_argument("--predictions", type=Path, default=None, help="a file of what you expect, saved before the first reply")
+    mm.add_argument("--score", type=Path, default=None, help="score an earlier run's folder with its judgments.json")
     lk = sub.add_parser(
         "looks", help="the hair and eye colours a COPY of a save's story establishes, against its canon ledger (D-093)")
     lk.add_argument("save", type=Path, help="path to a save directory (read only)")
@@ -285,6 +295,19 @@ def main(argv: list[str] | None = None) -> int:
             return run_check(args, home, REPO_ROOT)
         finally:
             shutil.rmtree(home, ignore_errors=True)     # nothing in it is worth keeping: the replies are saved with the report
+    if args.cmd == "memories":
+        if args.repeats < 1:
+            ap.error("--repeats must be at least 1")
+        try:
+            home = isolated_home("soakmem-")            # before anything imports coderain
+        except UnsafeHome as exc:
+            print(f"refused: {exc}", file=sys.stderr)
+            return 3
+        try:
+            from soak.memories import run_memories, run_score
+            return run_score(args.score) if args.score else run_memories(args, home, REPO_ROOT)
+        finally:
+            shutil.rmtree(home, ignore_errors=True)
     if args.cmd == "looks":
         try:
             home = isolated_home("soaklooks-")          # before anything imports coderain
