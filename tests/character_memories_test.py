@@ -104,6 +104,10 @@ def test_collected():
         mem("ottoline-pike", "Ottoline pulled the player off Hollis.", "SAVED", "hollis-wren", 9)]})
     events = Summarizer(_Cfg(), store, llm).maybe_fold()
     assert '"memories"' in llm.asked[0] and "carry with them" in llm.asked[0], "the fold did not ask for memories"
+    rule = " ".join(llm.asked[0].split())
+    assert "Leave out whatever did not happen: a dream" in rule and "what characters did to each other" in rule, rule[-800:]
+    from coderain.summarizer import CATCH_UP_INSTRUCTION
+    assert "Leave out whatever did not happen" in " ".join(CATCH_UP_INSTRUCTION.split()), "the catch-up asks the old way"
     assert lines(store, "hollis-wren") == ["[T1-4] hurt, player, 4/5: The player twisted Hollis's wrist at the quay.",
                                            "[T1-4] promised, ottoline-pike, 3/5: Ottoline promised Hollis she would stay by him."], \
         lines(store, "hollis-wren")

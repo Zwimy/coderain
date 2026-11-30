@@ -80,10 +80,14 @@ _MEMORY_FIELD = """\
      "what": "one short sentence saying who did what to whom, using names"}
   ],
 """
+# The two sentences added in D-095, from D-094's replies: a dream was kept as real, and most mistreatment between characters
+# (a slap, throwing someone out, mockery) was never listed.
 _MEMORY_RULE = """\
-"memories" lists only things in THESE TURNS that a character will carry with them afterwards: being hurt, betrayed, helped or
-saved, shown love or care, a promise made to them or broken, a loss, or something else of that weight that happened to them,
-including what the player did to them or for them. Not ordinary talk. At most 8, and none for the player.
+"memories" lists only things that actually happened in THESE TURNS and that a character will carry with them afterwards: being
+hurt, struck, mocked, humiliated, thrown out, robbed or betrayed, being helped or saved, shown love or care or given something,
+a promise made to them or broken, a loss, or something else of that weight, including what characters did to each other and
+what the player did to them or for them. Leave out whatever did not happen: a dream, a wish, a plan, a threat that was not
+carried out, a rumour, a boast or a lie told as true. Not ordinary talk. At most 8, and none for the player.
 """
 _GOAL_KEY = '  "chapter_goal_met": false\n'
 assert _GOAL_KEY in SCENE_INSTRUCTION
